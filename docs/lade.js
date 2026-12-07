@@ -29,7 +29,7 @@ async function starten() {
 
   const { data, error } = await sb
     .from("dashboard_stand")
-    .select("daten_text, vermerk")
+    .select("daten_text, vermerk, db_datei, hochgeladen_am")
     .order("id", { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -44,6 +44,28 @@ async function starten() {
 
   box.hidden = true;
   $("anm-abmelden").hidden = false;
+  zeigeVerbindung(data);
+}
+
+// Kennzeichnung im Header: Daten kommen live aus Supabase.
+function zeigeVerbindung(d) {
+  const stil = document.createElement("style");
+  stil.textContent = `
+    .live-badge { display: inline-flex; align-items: center; gap: .45em; font-size: 12px; line-height: 1;
+      padding: .35em .7em; border: 1px solid currentColor; border-radius: 999px; white-space: nowrap; opacity: .85; cursor: help; }
+    .live-badge::before { content: ""; width: .6em; height: .6em; border-radius: 50%;
+      background: #1e9e5a; box-shadow: 0 0 0 2px rgba(30,158,90,.25); }`;
+  document.head.appendChild(stil);
+
+  const zeit = d.hochgeladen_am
+    ? new Date(d.hochgeladen_am).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" })
+    : "unbekannt";
+  const badge = document.createElement("span");
+  badge.className = "live-badge";
+  badge.textContent = `Supabase live · Stand ${zeit}`;
+  badge.title = ["Daten live aus der Supabase-Datenbank geladen", d.vermerk, d.db_datei && `DB: ${d.db_datei}`,
+    `hochgeladen: ${zeit}`].filter(Boolean).join("\n");
+  (document.querySelector(".kopf-schalter") || document.querySelector(".kopf") || document.body).prepend(badge);
 }
 
 $("anm-form").addEventListener("submit", async (e) => {
