@@ -1,0 +1,6 @@
+# Geheimnisse
+.env
+# echte Nutzerlisten nicht ins öffentliche Repo
+scripts/nutzer.csv
+.DS_Store
+__pycache__/

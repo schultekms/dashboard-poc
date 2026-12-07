@@ -21,8 +21,22 @@
       <label>Passwort <input type="password" name="passwort" autocomplete="current-password" required></label>
       <button type="submit">Anmelden</button>
       <button type="button" id="vergessen" class="link">Passwort vergessen?</button>
+      <button type="button" id="zur-registrierung" class="link">Noch kein Konto? Mit Dienst-E-Mail registrieren</button>
       <p id="login-fehler" class="fehler" role="alert" hidden></p>
       <p id="login-info" class="info" role="status" hidden></p>
+    </form>
+
+    <!-- Registrierung (nur für freigeschaltete E-Mail-Domains, z. B. @nottuln.de) -->
+    <form id="registrieren-form" class="karte" hidden>
+      <h1>Registrieren</h1>
+      <p class="leise">Mit der E-Mail-Adresse deiner Verwaltung. Du bekommst danach eine Mail zur Bestätigung.</p>
+      <label>Dienstliche E-Mail <input type="email" name="email" autocomplete="username" required></label>
+      <label>Passwort <input type="password" name="passwort" autocomplete="new-password" minlength="8" required></label>
+      <label>Passwort wiederholen <input type="password" name="wiederholung" autocomplete="new-password" minlength="8" required></label>
+      <button type="submit">Konto anlegen</button>
+      <button type="button" id="zur-anmeldung" class="link">Zurück zur Anmeldung</button>
+      <p id="registrieren-fehler" class="fehler" role="alert" hidden></p>
+      <p id="registrieren-info" class="info" role="status" hidden></p>
     </form>
 
     <!-- Passwort setzen (nach Einladung oder „Passwort vergessen“) -->

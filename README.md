@@ -1,7 +1,8 @@
 # Kommunal-Dashboard – Startgerüst
 
 Statisches Dashboard (HTML/JS) + Supabase (Postgres, Login, Row-Level Security).
-Jede Kommune sieht nur ihre eigenen Daten.
+Es werden nur öffentlich zugängliche Daten verarbeitet: Jede angemeldete Person sieht alle Kommunen
+(`supabase/06_alle_sehen_alles.sql`). Ohne Anmeldung sieht man nichts.
 
 ```
 supabase/   SQL: Tabellen, RLS-Policies, Views, Demo-Daten
@@ -32,6 +33,29 @@ python3 -m http.server 8000     # oder: npx serve
 GitHub Pages: Settings → Pages → „Deploy from a branch“, Branch `main`, Ordner `/docs`.
 Alternativ den Ordner `docs/` auf einen beliebigen Webserver legen.
 Kein Build, kein Server-Code.
+
+## Nutzer verwalten
+
+**Voraussetzung:** eigener SMTP-Server in Supabase (Project Settings → Authentication → SMTP).
+Ohne ihn verschickt Supabase nur wenige Test-Mails und nur an Mitglieder der Organization.
+Außerdem unter Authentication → URL Configuration die Site URL auf die Dashboard-Adresse setzen.
+
+**Einzelne Person:** Authentication → Users → Add user → Send invitation, danach zuordnen:
+`select public.nutzer_zuordnen('name@example.de', 'Nottuln');` (im SQL Editor)
+
+**Viele Personen (z. B. Studis):**
+1. `.env.beispiel` nach `.env` kopieren und den Secret-Key eintragen.
+2. `scripts/nutzer.beispiel.csv` nach `scripts/nutzer.csv` kopieren und füllen
+   (Spalten `email,kommune,rolle`; beide Dateien sind per .gitignore vom Repo ausgeschlossen).
+3. Probelauf: `python3 scripts/einladen.py scripts/nutzer.csv`
+4. Ausführen: `python3 scripts/einladen.py scripts/nutzer.csv --ausfuehren`
+
+**Selbst-Registrierung per Domain:** `supabase/05_registrierung.sql` ausführen. Wer eine Adresse
+mit freigeschalteter Domain hat (z. B. `@nottuln.de`), kann sich im Dashboard registrieren und wird
+nach Bestätigung der E-Mail automatisch der Kommune zugeordnet. Weitere Domains in der Tabelle
+`kommune_domains` eintragen. „Confirm email“ in Supabase unbedingt eingeschaltet lassen.
+Konten mit anderen Domains sehen keine Daten (keine Zuordnung). Wer solche Registrierungen ganz
+verhindern will, kann zusätzlich einen „Before User Created“-Hook in Supabase einrichten.
 
 ## Sicherheit – bitte lesen
 

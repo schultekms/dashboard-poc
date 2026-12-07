@@ -6,7 +6,8 @@ Diese Datei beim Vibe-Coding immer mitgeben. Sie beschreibt Architektur und Rege
 - Statisches Frontend in `docs/` (plain HTML + ES-Module, kein Build-Tool, kein Framework).
 - Charts: Apache ECharts 5 (global `echarts`, per CDN).
 - Daten: Supabase (Postgres) über `@supabase/supabase-js` v2 direkt aus dem Browser.
-- Mandantentrennung ausschließlich über Row-Level Security (Tabelle `nutzer_kommune`).
+- Nur öffentlich zugängliche Daten: Jede angemeldete Person sieht alles (RLS-Policy `to authenticated using (true)`).
+  Nicht angemeldete Besucher sehen nichts. Schreiben nur über SQL Editor / Secret-Key.
 - `app.js` hat eine Datenschicht `db` mit identischer Schnittstelle für Supabase und Demo-Modus.
   Neue Abfragen IMMER in beiden (`supabaseDb` und `demoDb`) ergänzen.
 
@@ -19,7 +20,8 @@ Diese Datei beim Vibe-Coding immer mitgeben. Sie beschreibt Architektur und Rege
 - View `v_kennzahl_aktuell`: letzter Wert + Vorjahreswert je Kennzahl (KPI-Karten)
 
 ## Regeln
-1. Neue Tabellen: RLS aktivieren und Select-Policy über `nutzer_kommune` anlegen.
+1. Neue Tabellen: RLS aktivieren und Select-Policy `for select to authenticated using (true)` anlegen.
+   Keine insert/update/delete-Policies fürs Frontend.
 2. Neue Views: `with (security_invoker = true)`.
 3. Aggregationen in SQL (Views/Funktionen), nicht große Rohdaten in den Browser laden.
 4. Keine Secrets im Frontend. Nur der anon-Key in `config.js`.

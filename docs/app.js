@@ -33,6 +33,10 @@ function supabaseDb(sb) {
       ok(await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }));
     },
     async passwortSetzen(passwort) { ok(await sb.auth.updateUser({ password: passwort })); },
+    async domainErlaubt(email) { return ok(await sb.rpc("domain_erlaubt", { email })); },
+    async registrieren(email, password) {
+      ok(await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } }));
+    },
     async kommunen() {
       return ok(await sb.from("kommunen").select("id, name, ags").order("name"));
     },
@@ -78,6 +82,8 @@ function demoDb() {
     async logout() { alertlos("Im Demo-Modus gibt es keine Abmeldung."); },
     async passwortVergessen() {},
     async passwortSetzen() {},
+    async domainErlaubt(email) { return email.toLowerCase().endsWith("@nottuln.de"); },
+    async registrieren() {},
     async kommunen() { return kommunen; },
     async aktuell(id) {
       return kennzahlen.map((kz) => {
@@ -123,14 +129,43 @@ function zeigeLogin() {
   $("#login").hidden = false;
   $("#login-form").hidden = false;
   $("#passwort-form").hidden = true;
+  $("#registrieren-form").hidden = true;
 }
 
 function zeigePasswortForm() {
   $("#app").hidden = true;
   $("#login").hidden = false;
   $("#login-form").hidden = true;
+  $("#registrieren-form").hidden = true;
   $("#passwort-form").hidden = false;
 }
+
+$("#zur-registrierung").addEventListener("click", () => {
+  $("#login-form").hidden = true;
+  $("#registrieren-form").hidden = false;
+});
+$("#zur-anmeldung").addEventListener("click", zeigeLogin);
+
+$("#registrieren-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const email = f.get("email").trim();
+  $("#registrieren-fehler").hidden = true;
+  $("#registrieren-info").hidden = true;
+  if (f.get("passwort") !== f.get("wiederholung")) {
+    return zeigeFehler($("#registrieren-fehler"), "Die Passwörter stimmen nicht überein.");
+  }
+  try {
+    if (!(await db.domainErlaubt(email))) {
+      return zeigeFehler($("#registrieren-fehler"),
+        "Für diese E-Mail-Domain ist keine Registrierung freigeschaltet. Bitte wende dich an die Projektleitung.");
+    }
+    await db.registrieren(email, f.get("passwort"));
+    e.target.reset();
+    $("#registrieren-info").textContent = "Fast geschafft: Bitte bestätige dein Konto über den Link in der E-Mail.";
+    $("#registrieren-info").hidden = false;
+  } catch (err) { zeigeFehler($("#registrieren-fehler"), err); }
+});
 
 $("#passwort-form").addEventListener("submit", async (e) => {
   e.preventDefault();
