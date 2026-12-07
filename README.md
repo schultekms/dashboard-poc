@@ -34,6 +34,24 @@ GitHub Pages: Settings → Pages → „Deploy from a branch“, Branch `main`, 
 Alternativ den Ordner `docs/` auf einen beliebigen Webserver legen.
 Kein Build, kein Server-Code.
 
+## Finanz-Benchmarking-Dashboard (docs/index.html)
+
+Das Dashboard der Projektgruppe (`Dashboard_Benchmarking_DB.html`) läuft hier mit Daten aus Supabase:
+`docs/index.html` enthält nur den Code, nach der Anmeldung lädt `docs/lade.js` den aktuellen
+Datenstand aus der Tabelle `dashboard_stand` und startet das Dashboard unverändert.
+Das frühere Beispiel-Dashboard liegt unter `docs/beispiel.html`.
+
+**Einmalig:** `supabase/07_dashboard_stand.sql` im SQL Editor ausführen, `.env` mit Secret-Key anlegen.
+
+**Nach jedem neuen Stand** (`Dashboard_bauen.bat` hat die HTML-Datei neu erzeugt):
+```bash
+python3 scripts/dashboard_hochladen.py "PFAD/Dashboard_Benchmarking_DB.html"              # Probelauf
+python3 scripts/dashboard_hochladen.py "PFAD/Dashboard_Benchmarking_DB.html" --ausfuehren
+```
+Die Daten sind danach sofort live. Meldet das Skript „index.html geändert“ (neuer Dashboard-Code),
+zusätzlich committen und pushen. In Supabase bleiben die letzten 5 Stände erhalten
+(Übersicht: `select * from dashboard_staende;`).
+
 ## Nutzer verwalten
 
 **Voraussetzung:** eigener SMTP-Server in Supabase (Project Settings → Authentication → SMTP).

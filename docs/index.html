@@ -1,86 +1,2134 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Kommunal-Dashboard</title>
-  <link rel="stylesheet" href="style.css">
-  <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
-  <script type="module" src="app.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Finanz-Benchmarking Nottuln – Dashboard (Prototyp)</title>
+<style>
+/* Farben nach validierter Referenzpalette (dataviz): Fokus = Slot 1 blau, Vergleich = Slot 2 orange,
+   übrige Kommunen neutral grau; Abweichung divergierend blau <-> rot mit grauer Mitte. */
+.viz-root {
+  color-scheme: light;
+  --surface-0: #f6f6f4;
+  --surface-1: #ffffff;
+  --surface-2: #efefef;
+  --linie: #d9d9d6;
+  --text-primary: #191919;
+  --text-secondary: #666666;
+  --fokus: #257de0;
+  --vergleich: #f47230;
+  --andere: #b4b4b0;
+  --median: #191919;
+  --gut: #2370cd;
+  --gut-hell: #b6d5f8;
+  --schlecht: #dc3c3d;
+  --schlecht-hell: #f6c1c1;
+  --mitte: #efefef;
+  --warn: #fbb315;
+  --luecke: repeating-linear-gradient(135deg, transparent 0 4px, rgba(0,0,0,.08) 4px 6px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --surface-0: #111111; --surface-1: #191919; --surface-2: #262626; --linie: #383838;
+    --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --fokus: #338ced; --vergleich: #e76624; --andere: #5c5c5c; --median: #efefef;
+    --gut: #519ced; --gut-hell: #1b3f6b; --schlecht: #eb6263; --schlecht-hell: #5a2424; --mitte: #383838;
+    --luecke: repeating-linear-gradient(135deg, transparent 0 4px, rgba(255,255,255,.08) 4px 6px);
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --surface-0: #111111; --surface-1: #191919; --surface-2: #262626; --linie: #383838;
+  --text-primary: #efefef; --text-secondary: #9c9c9c;
+  --fokus: #338ced; --vergleich: #e76624; --andere: #5c5c5c; --median: #efefef;
+  --gut: #519ced; --gut-hell: #1b3f6b; --schlecht: #eb6263; --schlecht-hell: #5a2424; --mitte: #383838;
+  --luecke: repeating-linear-gradient(135deg, transparent 0 4px, rgba(255,255,255,.08) 4px 6px);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.viz-root { background: var(--surface-0); color: var(--text-primary); min-height: 100vh; padding: 0 0 40px; }
+h1 { font-size: 20px; margin: 0; }
+h2 { font-size: 16px; margin: 0 0 8px; }
+h3 { font-size: 14px; margin: 0 0 6px; }
+a { color: var(--fokus); }
+.unter, .klein { color: var(--text-secondary); font-size: 12px; margin: 2px 0 0; }
+
+.kopf { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 14px 20px 8px; }
+.kopf-schalter { display: flex; gap: 10px; align-items: center; }
+.banner { margin: 0 20px; padding: 6px 10px; border-left: 4px solid var(--warn); background: var(--surface-1);
+  font-size: 12px; color: var(--text-secondary); }
+.banner b { color: var(--text-primary); }
+
+.reiter { display: flex; gap: 2px; padding: 10px 20px 0; border-bottom: 1px solid var(--linie); overflow-x: auto; }
+.reiter button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 12px; cursor: pointer;
+  color: var(--text-secondary); font: inherit; white-space: nowrap; }
+.reiter button[aria-selected="true"] { color: var(--text-primary); border-bottom-color: var(--fokus); font-weight: 600; }
+
+.filterleiste { display: flex; flex-wrap: wrap; gap: 8px 14px; padding: 10px 20px; align-items: end;
+  background: var(--surface-1); border-bottom: 1px solid var(--linie); position: sticky; top: 0; z-index: 5; }
+.filterleiste label { display: flex; flex-direction: column; font-size: 11px; color: var(--text-secondary); gap: 2px; }
+.filterleiste label[hidden] { display: none; }
+select, .knopf-klein { font: inherit; font-size: 13px; padding: 4px 6px; border: 1px solid var(--linie); border-radius: 4px;
+  background: var(--surface-1); color: var(--text-primary); }
+.knopf-klein { cursor: pointer; padding: 3px 8px; }
+.feld { display: flex; flex-direction: column; gap: 2px; }
+.feld-titel { font-size: 11px; color: var(--text-secondary); }
+.umschalter { display: inline-flex; border: 1px solid var(--linie); border-radius: 6px; overflow: hidden; }
+.umschalter button { font: inherit; font-size: 13px; padding: 4px 12px; border: 0; background: var(--surface-1);
+  color: var(--text-secondary); cursor: pointer; }
+.umschalter button + button { border-left: 1px solid var(--linie); }
+.umschalter button[aria-checked="true"] { background: var(--fokus); color: #fff; font-weight: 600; }
+.mehr { font-size: 13px; position: relative; align-self: end; }
+.mehr summary { cursor: pointer; padding: 4px 8px; border: 1px dashed var(--linie); border-radius: 4px; color: var(--text-secondary); }
+.mehr-inhalt { position: absolute; left: 0; top: calc(100% + 4px); z-index: 8; background: var(--surface-1);
+  border: 1px solid var(--linie); border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px;
+  width: 360px; box-shadow: 0 4px 16px rgba(0,0,0,.12); }
+.mehr-inhalt label { display: flex; flex-direction: column; font-size: 11px; color: var(--text-secondary); gap: 2px; }
+.gruppe-liste { display: grid; grid-template-columns: repeat(2, minmax(130px, 1fr)); gap: 2px 12px; padding: 4px 0; font-size: 13px; }
+.gruppe-knoepfe { display: flex; gap: 6px; }
+.mehr-inhalt .gruppe-liste label { flex-direction: row; align-items: center; gap: 4px; font-size: 13px; color: var(--text-primary); }
+.filterleiste [hidden], .filterleiste[hidden] { display: none !important; }
+
+/* Auf einen Blick */
+.blick-kopf { margin: 0 0 12px; font-size: 15px; }
+.blick-kopf b { font-weight: 700; }
+.kern { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; margin-bottom: 14px; }
+.kern-karte { background: var(--surface-1); border: 1px solid var(--linie); border-radius: 8px; padding: 14px 16px; }
+.kern-karte .gross { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 2px 0; }
+.kern-karte .satz { font-size: 14px; margin: 4px 0 8px; }
+.ampel { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; }
+.ampel.gut { background: var(--gut-hell); color: var(--text-primary); }
+.ampel.schlecht { background: var(--schlecht-hell); color: var(--text-primary); }
+.ampel.neutral { background: var(--surface-2); }
+.liste-auffaellig { list-style: none; padding: 0; margin: 0; }
+.liste-auffaellig li { display: grid; grid-template-columns: minmax(180px, 1.4fr) 160px minmax(170px, 1fr); gap: 10px;
+  align-items: center; padding: 6px 4px; border-bottom: 1px solid var(--linie); cursor: pointer; }
+.liste-auffaellig li:hover { background: var(--surface-2); }
+.liste-auffaellig .klein { margin: 0; }
+.struktur { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.struktur div { background: var(--surface-0); border-radius: 6px; padding: 8px 10px; }
+.struktur .wert { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.weiter { display: inline-block; margin-top: 8px; font-size: 13px; cursor: pointer; color: var(--fokus); }
+.marke.vorl { border-color: var(--text-secondary); font-style: italic; }
+
+/* KI */
+.ki-frage { display: flex; gap: 8px; align-items: stretch; }
+.ki-frage textarea { flex: 1; font: inherit; padding: 8px; border: 1px solid var(--linie); border-radius: 6px;
+  background: var(--surface-1); color: var(--text-primary); min-height: 58px; resize: vertical; }
+.knopf { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--fokus); background: var(--fokus);
+  color: #fff; cursor: pointer; font-weight: 600; }
+.knopf:disabled { opacity: .5; cursor: default; }
+.knopf.zweit { background: var(--surface-1); color: var(--fokus); }
+.beispiele { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.beispiele button { font: inherit; font-size: 12px; border: 1px solid var(--linie); border-radius: 14px; padding: 3px 10px;
+  background: var(--surface-0); color: var(--text-primary); cursor: pointer; }
+.ki-antwort { border-left: 4px solid var(--warn); padding: 8px 14px; margin: 12px 0; background: var(--surface-0); }
+.ki-antwort p, .ki-antwort li { max-width: 860px; }
+.ki-protokoll { font-size: 12px; color: var(--text-secondary); }
+.ki-einstellungen input[type=password], .ki-einstellungen select { font: inherit; padding: 4px 6px; border: 1px solid var(--linie);
+  border-radius: 4px; background: var(--surface-1); color: var(--text-primary); width: min(420px, 100%); }
+.ki-einstellungen label { display: block; margin: 6px 0; font-size: 13px; }
+.fehler-text { color: var(--schlecht); }
+.schalter { font-size: 13px; display: flex; gap: 4px; align-items: center; }
+
+main { padding: 16px 20px; }
+.seite { display: none; }
+.seite.aktiv { display: block; }
+.karte { background: var(--surface-1); border: 1px solid var(--linie); border-radius: 6px; padding: 14px 16px; margin-bottom: 14px; }
+.raster { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 14px; }
+.raster > .karte { margin-bottom: 0; }
+
+.kacheln { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.kachel { background: var(--surface-1); border: 1px solid var(--linie); border-radius: 6px; padding: 10px 12px; }
+.kachel .wert { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.kachel .titel { font-size: 12px; color: var(--text-secondary); }
+.kachel.fokus { border-top: 3px solid var(--fokus); }
+.kachel.vergleich { border-top: 3px solid var(--vergleich); }
+
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { padding: 4px 8px; text-align: right; border-bottom: 1px solid var(--linie); white-space: nowrap; }
+th { font-weight: 600; color: var(--text-secondary); font-size: 12px; }
+th:first-child, td:first-child { text-align: left; }
+td.text { text-align: left; white-space: normal; }
+tr.fokus td { font-weight: 600; }
+tr.fokus td:first-child { box-shadow: inset 3px 0 var(--fokus); }
+.tabelle-scroll { overflow-x: auto; }
+.beleg-link { cursor: pointer; text-decoration: underline dotted var(--text-secondary); text-underline-offset: 3px; }
+.beleg-link:hover, .beleg-link:focus { background: var(--surface-2); outline: none; }
+.luecke { color: var(--text-secondary); font-style: italic; }
+.ki { display: inline-block; font-size: 10px; font-weight: 700; padding: 0 4px; border-radius: 3px; margin-left: 4px;
+  background: var(--warn); color: #191919; vertical-align: middle; }
+.marke { display: inline-block; font-size: 10px; padding: 0 5px; border-radius: 3px; border: 1px solid var(--linie);
+  color: var(--text-secondary); margin-left: 4px; vertical-align: middle; white-space: nowrap; }
+.marke.warn { border-color: var(--warn); }
+.marke.fehler { border-color: var(--schlecht); color: var(--schlecht); }
+
+.ebene-0 td:first-child { font-weight: 700; }
+.ebene-1 td:first-child { padding-left: 22px; font-weight: 600; }
+.ebene-2 td:first-child { padding-left: 38px; }
+.ebene-3 td:first-child { padding-left: 54px; color: var(--text-secondary); }
+.knoten-link { cursor: pointer; }
+.knoten-link:hover { text-decoration: underline; }
+.balken-zelle { width: 160px; }
+
+.matrix td { text-align: center; padding: 3px 4px; font-size: 12px; min-width: 52px; cursor: pointer; }
+.matrix td.leer { background: var(--luecke); color: var(--text-secondary); cursor: default; }
+.matrix th.pb-kopf { writing-mode: vertical-rl; transform: rotate(180deg); text-align: left; height: 210px;
+  font-weight: 500; cursor: pointer; padding: 4px 2px; }
+.matrix th.pb-kopf.aktiv { color: var(--fokus); font-weight: 700; }
+.legende { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--text-secondary); margin: 6px 0; align-items: center; }
+.legende i { display: inline-block; width: 14px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.legende i.strich { height: 0; border-top: 2px dashed var(--median); width: 16px; border-radius: 0; }
+
+svg { display: block; max-width: 100%; }
+svg text { fill: var(--text-secondary); font-size: 11px; }
+svg .achse line, svg .gitter line { stroke: var(--linie); }
+svg .null { stroke: var(--text-secondary); stroke-width: 1; }
+svg .marke-text { fill: var(--text-primary); font-variant-numeric: tabular-nums; }
+svg .treffer { fill: transparent; cursor: pointer; }
+
+.beleg { position: fixed; right: 0; top: 0; bottom: 0; width: min(440px, 100vw); background: var(--surface-1);
+  border-left: 1px solid var(--linie); box-shadow: -4px 0 16px rgba(0,0,0,.12); padding: 14px 16px; overflow-y: auto; z-index: 20; }
+.beleg-kopf { display: flex; justify-content: space-between; align-items: center; }
+.beleg dl { display: grid; grid-template-columns: 130px 1fr; gap: 4px 10px; margin: 8px 0 14px; font-size: 13px; }
+.beleg dt { color: var(--text-secondary); }
+.beleg dd { margin: 0; word-break: break-word; }
+.tooltip { position: fixed; pointer-events: none; background: var(--surface-1); color: var(--text-primary);
+  border: 1px solid var(--linie); border-radius: 4px; padding: 6px 8px; font-size: 12px; z-index: 30;
+  box-shadow: 0 2px 8px rgba(0,0,0,.15); max-width: 320px; }
+.hinweis { font-size: 12px; color: var(--text-secondary); margin: 6px 0 0; }
+.hinweis-box { border-left: 3px solid var(--warn); padding: 4px 10px; font-size: 12px; margin: 8px 0; background: var(--surface-0); }
+.fuss { padding: 0 20px; font-size: 11px; color: var(--text-secondary); }
+.hilfe p, .hilfe li { max-width: 860px; }
+.unsichtbar { position: absolute; left: -9999px; }
+@media (max-width: 700px) {
+  .raster { grid-template-columns: 1fr; }
+  .liste-auffaellig li { grid-template-columns: 1fr; gap: 2px; }
+  .kern { grid-template-columns: 1fr; }
+  .kopf { flex-direction: column; align-items: flex-start; }
+}
+@media print {
+  .filterleiste, .reiter, .kopf-schalter, .beleg { display: none !important; }
+  .seite { display: block !important; page-break-after: always; }
+}
+/* 12/2026: Entwicklung, CSV, Druck, Fokus-Auswahl */
+.entwicklung td:not(.text) { text-align: center; }
+.entwicklung td.text { text-align: left; white-space: nowrap; }
+th.aktiv { color: var(--fokus); }
+.csv-leiste { display: flex; justify-content: flex-end; margin: 4px 0 2px; }
+.csv-leiste .knopf-klein { font-size: 11px; padding: 1px 6px; }
+@media print {
+  .csv-leiste, #drucken, .weiter { display: none !important; }
+  .karte { break-inside: avoid; }
+  .tabelle-scroll { overflow: visible !important; }
+}
+
+</style>
 </head>
 <body>
-  <div id="demo-hinweis" class="hinweis" hidden>
-    Demo-Modus: Es werden Beispieldaten angezeigt. Trage in <code>config.js</code> deine Supabase-Zugangsdaten ein.
-  </div>
+<div class="viz-root" id="wurzel">
+  <header class="kopf">
+    <div class="kopf-titel">
+      <h1>Finanz-Benchmarking <span id="titel-fokus">Nottuln</span></h1>
+      <p class="unter">Interkommunaler Vergleich im Kreis Coesfeld · NKF-Produktbereiche · ab 2019</p>
+    </div>
+    <div class="kopf-schalter">
+      <label class="schalter" title="Aus Sicht welcher Kommune? Alle anderen bilden die Vergleichsgruppe.">Sicht von <select id="f-fokus"></select></label>
+      <label class="schalter"><input type="checkbox" id="anonym"> anonym</label>
+      <button type="button" class="knopf-klein" id="drucken" title="Aktuelle Seite drucken oder als PDF speichern">⎙ Drucken</button>
+      <button type="button" class="knopf-klein" id="thema" aria-label="Hell/Dunkel umschalten">◐ Ansicht</button>
+    </div>
+  </header>
+  <div class="banner" role="note" id="banner"></div>
 
-  <!-- Anmeldung -->
-  <main id="login" class="login" hidden>
-    <form id="login-form" class="karte">
-      <h1>Kommunal-Dashboard</h1>
-      <label>E-Mail <input type="email" name="email" autocomplete="username" required></label>
-      <label>Passwort <input type="password" name="passwort" autocomplete="current-password" required></label>
-      <button type="submit">Anmelden</button>
-      <button type="button" id="vergessen" class="link">Passwort vergessen?</button>
-      <button type="button" id="zur-registrierung" class="link">Noch kein Konto? Mit Dienst-E-Mail registrieren</button>
-      <p id="login-fehler" class="fehler" role="alert" hidden></p>
-      <p id="login-info" class="info" role="status" hidden></p>
-    </form>
+  <nav class="reiter" role="tablist" aria-label="Seiten">
+    <button role="tab" data-seite="blick">Auf einen Blick</button>
+    <button role="tab" data-seite="ueberblick">Vergleich &amp; Ranking</button>
+    <button role="tab" data-seite="baum">Ursachen</button>
+    <button role="tab" data-seite="pb">Produktbereiche</button>
+    <button role="tab" data-seite="ki">Fragen an die Daten</button>
+    <button role="tab" data-seite="hilfe">Hilfe &amp; Datenlage</button>
+  </nav>
 
-    <!-- Registrierung (nur für freigeschaltete E-Mail-Domains, z. B. @nottuln.de) -->
-    <form id="registrieren-form" class="karte" hidden>
-      <h1>Registrieren</h1>
-      <p class="leise">Mit der E-Mail-Adresse deiner Verwaltung. Du bekommst danach eine Mail zur Bestätigung.</p>
-      <label>Dienstliche E-Mail <input type="email" name="email" autocomplete="username" required></label>
-      <label>Passwort <input type="password" name="passwort" autocomplete="new-password" minlength="8" required></label>
-      <label>Passwort wiederholen <input type="password" name="wiederholung" autocomplete="new-password" minlength="8" required></label>
-      <button type="submit">Konto anlegen</button>
-      <button type="button" id="zur-anmeldung" class="link">Zurück zur Anmeldung</button>
-      <p id="registrieren-fehler" class="fehler" role="alert" hidden></p>
-      <p id="registrieren-info" class="info" role="status" hidden></p>
-    </form>
+  <section class="filterleiste" aria-label="Einstellungen">
+    <div class="feld" id="feld-wertart"><span class="feld-titel">Zahlen</span>
+      <div class="umschalter" role="radiogroup" aria-label="Haushalt oder Ist">
+        <button type="button" role="radio" data-wertart="PLAN" title="Haushaltsplan (Ansätze)">Haushalt (Plan)</button>
+        <button type="button" role="radio" data-wertart="IST" title="Rechnungsergebnis: Jahresabschluss; fehlt er, vorläufiges Ist (gekennzeichnet)">Ist</button>
+      </div></div>
+    <label id="feld-jahr">Jahr <select id="f-jahr"></select></label>
+    <label id="feld-kennzahl">Kennzahl <select id="f-kennzahl"></select></label>
+    <label id="feld-pb">Produktbereich <select id="f-pb"></select></label>
+    <label id="feld-bezug">Bezugsgröße <select id="f-bezug"></select></label>
+    <details class="mehr" id="feld-mehr">
+      <summary>Weitere Einstellungen</summary>
+      <div class="mehr-inhalt">
+        <label id="feld-knoten">Position (Ebene im Baum) <select id="f-knoten"></select></label>
+        <label id="feld-vergleich">Vergleich mit <select id="f-vergleich"></select></label>
+        <div class="gruppe"><span class="feld-titel">Vergleichsgruppe <span id="gruppe-n"></span></span>
+          <div id="f-gruppe" class="gruppe-liste"></div>
+          <div class="gruppe-knoepfe">
+            <button type="button" class="knopf-klein" data-gruppe="alle">alle</button>
+            <button type="button" class="knopf-klein" data-gruppe="ohne-ja">ohne eigenes Jugendamt</button>
+          </div></div>
+      </div>
+    </details>
+  </section>
 
-    <!-- Passwort setzen (nach Einladung oder „Passwort vergessen“) -->
-    <form id="passwort-form" class="karte" hidden>
-      <h1>Passwort festlegen</h1>
-      <p class="leise">Bitte vergib ein Passwort für dein Konto (mindestens 8 Zeichen).</p>
-      <label>Neues Passwort <input type="password" name="passwort" autocomplete="new-password" minlength="8" required></label>
-      <label>Passwort wiederholen <input type="password" name="wiederholung" autocomplete="new-password" minlength="8" required></label>
-      <button type="submit">Speichern</button>
-      <p id="passwort-fehler" class="fehler" role="alert" hidden></p>
-    </form>
+  <main>
+    <section class="seite" id="s-blick"></section>
+    <section class="seite" id="s-ueberblick"></section>
+    <section class="seite" id="s-baum"></section>
+    <section class="seite" id="s-pb"></section>
+    <section class="seite" id="s-ki"></section>
+    <section class="seite" id="s-hilfe"></section>
   </main>
 
-  <!-- Dashboard -->
-  <div id="app" hidden>
-    <header class="kopf">
-      <h1>Kommunal-Dashboard</h1>
-      <label class="auswahl">Kommune <select id="kommune"></select></label>
-      <span class="nutzer"><span id="nutzer"></span> <button id="abmelden" class="link">Abmelden</button></span>
-    </header>
+  <aside class="beleg" id="beleg" aria-live="polite" hidden>
+    <div class="beleg-kopf"><h2>Beleg</h2><button type="button" class="knopf-klein" id="beleg-zu" aria-label="Beleg schließen">✕</button></div>
+    <div id="beleg-inhalt"></div>
+  </aside>
+  <div class="tooltip" id="tooltip" role="tooltip" hidden></div>
+  <footer class="fuss" id="fuss"></footer>
+</div>
+<script id="daten" type="application/json"></script>
+<script type="text/plain" id="dashboard-code">
+/* Modell: Datenzugriff und Kennzahlen-Rechnung. Rein, ohne DOM – wird auch von den Tests (Node) geladen.
+   Regeln: Wertart/Wertbasis nie mischen (jeder Abruf nennt beide), Lücke bleibt Lücke (null + Grund),
+   Kennzahl = Betrag / Bezugsgröße desselben Jahres, Median/Mittel nur über vorhandene Werte (n wird mitgeliefert). */
+(function (wurzel) {
+  "use strict";
 
-    <main class="inhalt">
-      <p id="fehler" class="fehler" role="alert" hidden></p>
+  function Modell(d) {
+    this.d = d;
+    this.kommunen = d.kommunen;
+    this.kommuneNach = {};
+    d.kommunen.forEach((k) => (this.kommuneNach[k.id] = k));
+    this.pbName = {};
+    d.pb.forEach((p) => (this.pbName[p.code] = p.name));
+    this.posName = {};
+    this.posArt = {};
+    d.positionen.forEach((p) => { this.posName[p.code] = p.name; this.posArt[p.code] = p.art; });
+    this.ki = new Set(d.ki_methoden);
+    this._indexWerte();
+    this._indexProdukte();
+    this.nichtBesetzt = new Set(d.nicht_besetzt.map((r) => r.join("|")));
+    // Jahre mit Werten von mind. 3 Kommunen (vereinzelte Finanzplanjahre, z. B. 2027 nur Nottuln, nicht als Achse)
+    const jk = {};
+    for (let i = 0; i < this.w.n; i++) (jk[this.w.j[i]] = jk[this.w.j[i]] || new Set()).add(this.w.k[i]);
+    this.jahre = Object.keys(jk).map(Number).filter((j) => jk[j].size >= 3).sort();
+    this.sondereffekt = d.sondereffekte || {};
+  }
 
-      <section aria-labelledby="kpi-titel">
-        <h2 id="kpi-titel">Aktuelle Kennzahlen <span id="stand" class="leise"></span></h2>
-        <div id="kpis" class="kpi-raster"></div>
-      </section>
+  // Spaltenformat entpacken: Wörterbuch-Felder bleiben Indizes, Zugriff über wort().
+  function spalten(t) {
+    const s = t.spalten, w = t.woerter, aus = {};
+    t.felder.forEach((f) => {
+      aus[f] = w[f] ? s[f].map((i) => (i === null ? null : w[f][i])) : s[f];
+    });
+    aus.n = t.n;
+    return aus;
+  }
 
-      <section class="karte" aria-labelledby="verlauf-titel">
-        <div class="karte-kopf">
-          <h2 id="verlauf-titel">Verlauf</h2>
-          <label class="auswahl">Kennzahl <select id="kennzahl"></select></label>
-        </div>
-        <div id="chart" class="chart" role="img"></div>
-        <details>
-          <summary>Werte als Tabelle anzeigen</summary>
-          <table id="tabelle">
-            <thead><tr><th scope="col">Stichtag</th><th scope="col" class="zahl">Wert</th></tr></thead>
-            <tbody></tbody>
-          </table>
-        </details>
-      </section>
-    </main>
+  Modell.prototype._indexWerte = function () {
+    this.w = spalten(this.d.werte);
+    this.idx = new Map();
+    for (let i = 0; i < this.w.n; i++) {
+      this.idx.set(schl(this.w.k[i], this.w.j[i], this.w.pb[i], this.w.pos[i], this.w.wa[i], this.w.wb[i]), i);
+    }
+  };
+
+  Modell.prototype._indexProdukte = function () {
+    this.p = spalten(this.d.produkte);
+    this.pidx = new Map();
+    for (let i = 0; i < this.p.n; i++) {
+      this.pidx.set([this.p.k[i], this.p.j[i], this.p.nr[i], this.p.wa[i], this.p.pos[i]].join("|"), i);
+    }
+  };
+
+  function schl(k, j, pb, pos, wa, wb) { return k + "|" + j + "|" + pb + "|" + pos + "|" + wa + "|" + wb; }
+
+  /* Ein Betrag (Hauptfundstelle) oder null – genau diese Wertart. */
+  Modell.prototype.betragStrikt = function (k, j, pb, pos, wa, wb) {
+    const i = this.idx.get(schl(k, j, pb, pos, wa, wb));
+    return i === undefined ? null : { b: this.w.b[i], zeile: i };
+  };
+
+  /* Ansicht „Ist“ [E Alexander 07.12.]: Jahresabschluss (IST), sonst vorläufiges Ist (VORL_IST) – dann mit
+     Kennzeichen vorl = true. Es gibt je Kommune/Jahr genau einen Wert; die Wertart steht in der Zeile (w.wa). */
+  Modell.prototype.betrag = function (k, j, pb, pos, wa, wb) {
+    const r = this.betragStrikt(k, j, pb, pos, wa, wb);
+    if (r || wa !== "IST") return r;
+    const v = this.betragStrikt(k, j, pb, pos, "VORL_IST", wb);
+    if (v) v.vorl = true;
+    return v;
+  };
+
+  /* Bezugsgröße: [wert, abruf_id, stichtag] oder null; ABS = 1. */
+  Modell.prototype.bezug = function (code, k, j) {
+    if (code === "ABS") return { v: 1 };
+    const t = this.d.bezug[code], r = t && t[k] && t[k][String(j)];
+    return r ? { v: r[0], abruf: r[1], stichtag: r[2], code: code } : null;
+  };
+
+  /* Kennzahl = Betrag / Bezugsgröße. Ergebnis {v, b, nenner, zeile} oder {v:null, grund}. */
+  Modell.prototype.kennzahl = function (k, j, pb, pos, wa, wb, bezug) {
+    const b = this.betrag(k, j, pb, pos, wa, wb);
+    if (!b) {
+      const grund = this.nichtBesetzt.has(k + "|" + j + "|" + pb) ? "PB nicht besetzt" : "fehlt in der DB";
+      return { v: null, grund: grund };
+    }
+    const n = this.bezug(bezug, k, j);
+    if (!n || !n.v) return { v: null, b: b.b, zeile: b.zeile, vorl: !!b.vorl, grund: "Bezugsgröße fehlt (" + bezug + " " + j + ")" };
+    return { v: b.b / n.v, b: b.b, zeile: b.zeile, nenner: n, vorl: !!b.vorl };
+  };
+
+  /* Strukturkennzahl aus der Statistik (z. B. Schüler je Schule). */
+  Modell.prototype.struktur = function (k, j, zaehler, nenner) {
+    const z = this.bezug(zaehler, k, j);
+    if (!z) return { v: null, grund: "Statistik fehlt (" + zaehler + " " + j + ")" };
+    if (!nenner) return { v: z.v, zaehler: z };
+    const n = this.bezug(nenner, k, j);
+    if (!n || !n.v) return { v: null, grund: "Statistik fehlt (" + nenner + " " + j + ")" };
+    return { v: z.v / n.v, zaehler: z, nenner: n };
+  };
+
+  /* Summe der Vergleichsprodukte einer Kommune (Ebene PRODUKT) für Code/Jahr/Wertart/Position. */
+  Modell.prototype.vergleichsprodukt = function (code, k, j, wa, pos) {
+    if (wa === "IST") {
+      const r = this._vergleichsprodukt(code, k, j, "IST", pos);
+      if (r.v !== null) return r;
+      const v = this._vergleichsprodukt(code, k, j, "VORL_IST", pos);
+      if (v.v !== null) v.vorl = true;
+      return v.v !== null ? v : r;
+    }
+    return this._vergleichsprodukt(code, k, j, wa, pos);
+  };
+  Modell.prototype._vergleichsprodukt = function (code, k, j, wa, pos) {
+    const zuord = this.d.vergleich.filter((v) => v.code === code && v.k === k);
+    if (!zuord.length) return { v: null, grund: "kein zugeordnetes Produkt" };
+    let summe = 0, treffer = [], fehlt = [];
+    zuord.forEach((z) => {
+      const i = this.pidx.get([k, j, z.nr, wa, pos].join("|"));
+      if (i === undefined) fehlt.push(z.nr); else { summe += this.p.b[i]; treffer.push(i); }
+    });
+    if (!treffer.length) return { v: null, grund: "Produktwert fehlt" };
+    return { v: summe, zeilen: treffer, fehlt: fehlt, bestaetigt: zuord.every((z) => z.ok === 1), zuord: zuord };
+  };
+
+  /* Produkte einer Kommune in einem PB (Ebene PRODUKT) für Jahr/Wertart. */
+  Modell.prototype.produkteImPb = function (k, pb, j, wa) {
+    if (wa === "IST") {
+      const l = this._produkteImPb(k, pb, j, "IST");
+      if (l.length) return l;
+      const v = this._produkteImPb(k, pb, j, "VORL_IST");
+      v.forEach((p) => (p.vorl = true));
+      return v;
+    }
+    return this._produkteImPb(k, pb, j, wa);
+  };
+  Modell.prototype._produkteImPb = function (k, pb, j, wa) {
+    const nr = new Map();
+    for (let i = 0; i < this.p.n; i++) {
+      if (this.p.k[i] !== k || this.p.pb[i] !== pb || this.p.j[i] !== j || this.p.wa[i] !== wa) continue;
+      if (!nr.has(this.p.nr[i])) nr.set(this.p.nr[i], {});
+      nr.get(this.p.nr[i])[this.p.pos[i]] = i;
+    }
+    const namen = this.d.produktnamen[k] || {};
+    return Array.from(nr.entries()).sort((a, b) => a[0].localeCompare(b[0], "de", { numeric: true }))
+      .map(([n, pos]) => ({ nr: n, name: namen[n] || "", pos: pos }));
+  };
+
+  /* Lage-Maße über vorhandene Werte. */
+  function median(xs) {
+    const s = xs.slice().sort((a, b) => a - b), n = s.length;
+    if (!n) return null;
+    return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2;
+  }
+  function mittel(xs) { return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null; }
+
+  Modell.prototype.lage = function (werte, mass) {
+    const xs = werte.filter((x) => x !== null && x !== undefined && isFinite(x));
+    return { v: mass === "mittel" ? mittel(xs) : median(xs), n: xs.length };
+  };
+
+  /* Rang (1 = höchster Wert; im NKF-Vorzeichen ist höher stets haushaltsgünstiger). */
+  Modell.prototype.rang = function (eintraege, id) {
+    const s = eintraege.filter((e) => e.v !== null).sort((a, b) => b.v - a.v);
+    const i = s.findIndex((e) => e.id === id);
+    return i < 0 ? null : { rang: i + 1, von: s.length };
+  };
+
+  /* Abdeckung: Anzahl Kommunen mit Wert für Kennzahl in einem Jahr. */
+  Modell.prototype.abdeckung = function (j, pb, pos, wa, wb) {
+    return this.kommunen.filter((k) => this.betrag(k.id, j, pb, pos, wa, wb)).length;
+  };
+
+  Modell.median = median;
+  Modell.mittel = mittel;
+  if (typeof module !== "undefined" && module.exports) module.exports = Modell;
+  else wurzel.Modell = Modell;
+})(typeof window !== "undefined" ? window : globalThis);
+
+/* Diagramme als SVG, ohne Fremdbibliothek. Jede Funktion gibt ein SVG-Element zurück und meldet Hover über
+   onHover(html, event) / onLeave(), Klick über onKlick(datum). Farben ausschließlich über CSS-Variablen. */
+(function (wurzel) {
+  "use strict";
+  const NS = "http://www.w3.org/2000/svg";
+
+  function el(tag, attr, text) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attr || {}) e.setAttribute(k, attr[k]);
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  /* „schöne“ Achsenteilung */
+  function ticks(min, max, n) {
+    if (min === max) { min -= 1; max += 1; }
+    const roh = (max - min) / n, p = Math.pow(10, Math.floor(Math.log10(roh)));
+    const schritt = [1, 2, 2.5, 5, 10].map((f) => f * p).find((s) => s >= roh);
+    const aus = [];
+    let t = Math.floor(min / schritt) * schritt;
+    aus.push(+t.toFixed(10));
+    while (t < max - 1e-9) { t += schritt; aus.push(+t.toFixed(10)); }   // letzte Marke >= max
+    return aus;
+  }
+
+  /* Ranking: horizontale Balken ab Null, sortiert absteigend. eintraege: [{id, name, v, rolle}] rolle fokus|vergleich|andere.
+     linie: {v, name} (Median/Mittel) als gestrichelte Senkrechte. */
+  function ranking(eintraege, opt) {
+    const daten = eintraege.filter((e) => e.v !== null).sort((a, b) => b.v - a.v);
+    const zeileH = 24, oben = 22, links = 118, rechts = 70, breite = opt.breite || 640;
+    const hoehe = oben + daten.length * zeileH + 26;
+    const svg = el("svg", { viewBox: `0 0 ${breite} ${hoehe}`, width: breite, height: hoehe, role: "img",
+      "aria-label": opt.titel || "Ranking" });
+    if (!daten.length) return svg;
+    const werte = daten.map((d) => d.v).concat([0], opt.linie && opt.linie.v !== null ? [opt.linie.v] : []);
+    const t = ticks(Math.min.apply(null, werte), Math.max.apply(null, werte), 5);
+    const lo = t[0], hi = t[t.length - 1], plotB = breite - links - rechts;
+    const x = (v) => links + ((v - lo) / (hi - lo)) * plotB;
+    const g = el("g", { class: "gitter" });
+    t.forEach((v) => {
+      g.appendChild(el("line", { x1: x(v), x2: x(v), y1: oben - 4, y2: hoehe - 22 }));
+      g.appendChild(el("text", { x: x(v), y: hoehe - 8, "text-anchor": "middle" }, opt.format(v, true)));
+    });
+    svg.appendChild(g);
+    svg.appendChild(el("line", { class: "null", x1: x(0), x2: x(0), y1: oben - 4, y2: hoehe - 22 }));
+    daten.forEach((d, i) => {
+      const y = oben + i * zeileH, x0 = x(Math.min(0, d.v)), x1 = x(Math.max(0, d.v));
+      const farbe = d.rolle === "fokus" ? "var(--fokus)" : d.rolle === "vergleich" ? "var(--vergleich)" : "var(--andere)";
+      svg.appendChild(el("text", { x: links - 8, y: y + 15, "text-anchor": "end",
+        class: d.rolle === "andere" ? "" : "marke-text", "font-weight": d.rolle === "fokus" ? 700 : 400 },
+        (i + 1) + ". " + d.name));
+      // Balken mit 4px-Rundung nur am Datenende (Pfad), 2px Abstand zwischen Balken
+      const h = zeileH - 6, r = Math.min(4, Math.abs(x1 - x0));
+      const pfad = d.v >= 0
+        ? `M${x0},${y + 3} H${x1 - r} Q${x1},${y + 3} ${x1},${y + 3 + r} V${y + 3 + h - r} Q${x1},${y + 3 + h} ${x1 - r},${y + 3 + h} H${x0} Z`
+        : `M${x1},${y + 3} H${x0 + r} Q${x0},${y + 3} ${x0},${y + 3 + r} V${y + 3 + h - r} Q${x0},${y + 3 + h} ${x0 + r},${y + 3 + h} H${x1} Z`;
+      svg.appendChild(el("path", { d: pfad, fill: farbe }));
+      if (d.rolle !== "andere" || daten.length <= 12) {
+        const tx = d.v >= 0 ? x1 + 4 : x0 - 4;
+        svg.appendChild(el("text", { x: tx, y: y + 15, "text-anchor": d.v >= 0 ? "start" : "end", class: "marke-text" },
+          opt.format(d.v) + (d.ki ? " KI" : "") + (d.vorl ? " vorl." : "")));
+      }
+      const tr = el("rect", { class: "treffer", x: 0, y: y, width: breite, height: zeileH });
+      tr.addEventListener("mousemove", (e) => opt.onHover && opt.onHover(d, e));
+      tr.addEventListener("mouseleave", () => opt.onLeave && opt.onLeave());
+      tr.addEventListener("click", () => opt.onKlick && opt.onKlick(d));
+      svg.appendChild(tr);
+    });
+    if (opt.linie && opt.linie.v !== null) {
+      const lx = x(opt.linie.v);
+      svg.appendChild(el("line", { x1: lx, x2: lx, y1: oben - 8, y2: hoehe - 22, stroke: "var(--median)",
+        "stroke-width": 2, "stroke-dasharray": "5 4" }));
+      svg.appendChild(el("text", { x: lx, y: oben - 10, "text-anchor": "middle", class: "marke-text" },
+        opt.linie.name + " " + opt.format(opt.linie.v)));
+    }
+    return svg;
+  }
+
+  /* Zeitreihe: reihen [{name, rolle, punkte:[{j, v}]}]; Lücken unterbrechen die Linie (kein Überbrücken). */
+  function zeitreihe(jahre, reihen, opt) {
+    const breite = opt.breite || 640, hoehe = opt.hoehe || 260, links = 70, rechts = 120, oben = 14, unten = 26;
+    const svg = el("svg", { viewBox: `0 0 ${breite} ${hoehe}`, width: breite, height: hoehe, role: "img",
+      "aria-label": opt.titel || "Zeitreihe" });
+    const alle = [];
+    reihen.forEach((r) => r.punkte.forEach((p) => p.v !== null && alle.push(p.v)));
+    if (!alle.length) return svg;
+    const t = ticks(Math.min.apply(null, alle.concat([0])), Math.max.apply(null, alle.concat([0])), 5);
+    const lo = t[0], hi = t[t.length - 1], pb = breite - links - rechts, ph = hoehe - oben - unten;
+    const x = (j) => links + (jahre.length === 1 ? pb / 2 : ((jahre.indexOf(j)) / (jahre.length - 1)) * pb);
+    const y = (v) => oben + (1 - (v - lo) / (hi - lo)) * ph;
+    const g = el("g", { class: "gitter" });
+    t.forEach((v) => {
+      g.appendChild(el("line", { x1: links, x2: breite - rechts, y1: y(v), y2: y(v) }));
+      g.appendChild(el("text", { x: links - 6, y: y(v) + 4, "text-anchor": "end" }, opt.format(v, true)));
+    });
+    jahre.forEach((j) => g.appendChild(el("text", { x: x(j), y: hoehe - 8, "text-anchor": "middle" }, j)));
+    svg.appendChild(g);
+    svg.appendChild(el("line", { class: "null", x1: links, x2: breite - rechts, y1: y(0), y2: y(0) }));
+    const farbe = { fokus: "var(--fokus)", vergleich: "var(--vergleich)", median: "var(--median)" };
+    const labels = [];
+    reihen.forEach((r) => {
+      let d = "", offen = false;
+      jahre.forEach((j) => {
+        const p = r.punkte.find((q) => q.j === j);
+        if (!p || p.v === null) { offen = false; return; }
+        d += (offen ? "L" : "M") + x(j) + "," + y(p.v) + " ";
+        offen = true;
+      });
+      svg.appendChild(el("path", { d: d, fill: "none", stroke: farbe[r.rolle], "stroke-width": 2,
+        "stroke-dasharray": r.rolle === "median" ? "5 4" : "none" }));
+      r.punkte.forEach((p) => {
+        if (p.v === null) return;
+        // offener Punkt = vorläufiges Ist (kein Jahresabschluss)
+        svg.appendChild(el("circle", p.vorl
+          ? { cx: x(p.j), cy: y(p.v), r: 4, fill: "var(--surface-1)", stroke: farbe[r.rolle], "stroke-width": 2 }
+          : { cx: x(p.j), cy: y(p.v), r: 4, fill: farbe[r.rolle], stroke: "var(--surface-1)", "stroke-width": 2 }));
+      });
+      const letzte = r.punkte.filter((p) => p.v !== null).pop();
+      if (letzte) labels.push({ y: y(letzte.v), x: x(letzte.j), text: r.name, rolle: r.rolle });
+    });
+    // Direktbeschriftung rechts, Überlappung auflösen
+    labels.sort((a, b) => a.y - b.y);
+    for (let i = 1; i < labels.length; i++) if (labels[i].y - labels[i - 1].y < 13) labels[i].y = labels[i - 1].y + 13;
+    labels.forEach((l) => svg.appendChild(el("text", { x: breite - rechts + 8, y: l.y + 4, class: "marke-text" }, l.text)));
+    // Hover: Fadenkreuz je Jahr
+    const kreuz = el("line", { x1: 0, x2: 0, y1: oben, y2: hoehe - unten, stroke: "var(--text-secondary)",
+      "stroke-width": 1, visibility: "hidden" });
+    svg.appendChild(kreuz);
+    jahre.forEach((j, i) => {
+      const w = jahre.length > 1 ? pb / (jahre.length - 1) : pb;
+      const r = el("rect", { class: "treffer", x: x(j) - w / 2, y: oben, width: w, height: ph });
+      r.addEventListener("mousemove", (e) => {
+        kreuz.setAttribute("x1", x(j)); kreuz.setAttribute("x2", x(j)); kreuz.setAttribute("visibility", "visible");
+        opt.onHover && opt.onHover(j, e);
+      });
+      r.addEventListener("mouseleave", () => { kreuz.setAttribute("visibility", "hidden"); opt.onLeave && opt.onLeave(); });
+      r.addEventListener("click", () => opt.onKlick && opt.onKlick(j));
+      svg.appendChild(r);
+    });
+    return svg;
+  }
+
+  /* Punktleiste: alle Kommunen auf einer Achse, Fokus hervorgehoben, Median als Strich. Für den Einstieg. */
+  function punktleiste(eintraege, opt) {
+    const daten = eintraege.filter((e) => e.v !== null);
+    const breite = opt.breite || 480, hoehe = 64, links = 12, rechts = 12, y0 = 30;
+    const svg = el("svg", { viewBox: `0 0 ${breite} ${hoehe}`, width: breite, height: hoehe, role: "img",
+      "aria-label": "Lage aller Kommunen" });
+    if (!daten.length) return svg;
+    const werte = daten.map((d) => d.v).concat(opt.linie && opt.linie.v !== null ? [opt.linie.v] : []);
+    let lo = Math.min.apply(null, werte), hi = Math.max.apply(null, werte);
+    if (lo === hi) { lo -= 1; hi += 1; }
+    const pad = (hi - lo) * 0.06; lo -= pad; hi += pad;
+    const x = (v) => links + ((v - lo) / (hi - lo)) * (breite - links - rechts);
+    svg.appendChild(el("line", { x1: links, x2: breite - rechts, y1: y0, y2: y0, stroke: "var(--linie)", "stroke-width": 2 }));
+    svg.appendChild(el("text", { x: links, y: hoehe - 4 }, "ungünstiger"));
+    svg.appendChild(el("text", { x: breite - rechts, y: hoehe - 4, "text-anchor": "end" }, "günstiger"));
+    if (opt.linie && opt.linie.v !== null) {
+      const lx = x(opt.linie.v);
+      svg.appendChild(el("line", { x1: lx, x2: lx, y1: y0 - 12, y2: y0 + 12, stroke: "var(--median)", "stroke-width": 2, "stroke-dasharray": "3 2" }));
+      svg.appendChild(el("text", { x: lx, y: y0 + 24, "text-anchor": "middle", class: "marke-text" }, opt.linie.name));
+    }
+    daten.filter((d) => d.rolle !== "fokus").concat(daten.filter((d) => d.rolle === "fokus")).forEach((d) => {
+      const f = d.rolle === "fokus";
+      const c = el("circle", { cx: x(d.v), cy: y0, r: f ? 8 : 5, fill: f ? "var(--fokus)" : "var(--andere)",
+        stroke: "var(--surface-1)", "stroke-width": 2, style: "cursor:pointer" });
+      c.addEventListener("mousemove", (e) => opt.onHover && opt.onHover(d, e));
+      c.addEventListener("mouseleave", () => opt.onLeave && opt.onLeave());
+      c.addEventListener("click", () => opt.onKlick && opt.onKlick(d));
+      svg.appendChild(c);
+      if (f) svg.appendChild(el("text", { x: x(d.v), y: y0 - 13, "text-anchor": "middle", class: "marke-text", "font-weight": 700 }, d.name));
+    });
+    return svg;
+  }
+
+  /* Kleiner Abweichungsbalken (HTML) für Tabellen: + nach rechts (günstiger), − nach links (ungünstiger). */
+  function abweichungsbalken(v, maxAbs) {
+    if (v === null || !maxAbs) return "";
+    const anteil = Math.min(1, Math.abs(v) / maxAbs) * 50;
+    const farbe = v >= 0 ? "var(--gut)" : "var(--schlecht)";
+    const start = v >= 0 ? 50 : 50 - anteil;
+    return `<svg viewBox="0 0 100 10" width="150" height="10" aria-hidden="true">` +
+      `<line x1="50" x2="50" y1="0" y2="10" stroke="var(--text-secondary)" stroke-width="0.6"/>` +
+      `<rect x="${start}" y="1" width="${anteil}" height="8" rx="1.5" fill="${farbe}"/></svg>`;
+  }
+
+  wurzel.Diagramme = { ranking: ranking, zeitreihe: zeitreihe, punktleiste: punktleiste, abweichungsbalken: abweichungsbalken, ticks: ticks };
+})(window);
+
+/* „Fragen an die Daten“: Der Kämmerer stellt eine Frage in Alltagssprache, Claude (Anthropic) beantwortet sie NUR aus
+   den Daten dieser Datei. Claude bekommt keine Datenbank, sondern Werkzeuge (Funktionen unten), die hier im Browser
+   rechnen – mit denselben Regeln wie das Dashboard (Modell). Jede Zahl der Antwort trägt einen Beleg [B…], der sich
+   wie jede andere Zahl anklicken lässt. Ohne API-Schlüssel: Frage + Datenauszug kopieren und in einen KI-Assistenten
+   der Gemeinde einfügen (keine Lizenz, keine Installation).
+   Gesendet werden nur öffentliche Haushaltsdaten und amtliche Statistik sowie die Frage selbst. */
+(function (wurzel) {
+  "use strict";
+
+  const API = "https://api.anthropic.com/v1/messages";
+  const MODELLE = [["claude-opus-5-5", "Claude Opus 5.5 (Standard, gründlich)"],
+    ["claude-sonnet-5-5", "Claude Sonnet 5.5 (schneller, günstiger)"]];
+  const SPEICHER = "fb-nottuln-ki-schluessel";
+  const MAX_RUNDEN = 10;
+
+  function KiFragen(ctx) {
+    // ctx: { M, D, K, FOKUS, name(id), euro(v), zahl(v), pbLabel(pb), S (Zustand), bezugTitel(c), WERTART_LANG }
+    this.c = ctx;
+    this.belege = [];          // [{art:"kennzahl", daten:r}] – Nummer = Index
+    this.verlauf = [];         // Nachrichten an die API (inkl. Werkzeug-Ergebnisse)
+    this.anzeige = [];         // [{frage, html, protokoll:[...], fehler}]
+    this.laeuft = false;
+    this.schluessel = "";
+    this.modell = MODELLE[0][0];
+    try { this.schluessel = wurzel.localStorage.getItem(SPEICHER) || ""; } catch (e) { /* Vorschau ohne Speicher */ }
+    this.merken = !!this.schluessel;
+  }
+
+  /* ---------- Hilfen ---------- */
+  function esc(s) {
+    return String(s === null || s === undefined ? "" : s).replace(/[&<>"']/g,
+      (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+  function rund(v) { return v === null || v === undefined || !isFinite(v) ? null : Math.round(v * 100) / 100; }
+
+  KiFragen.prototype.belegNr = function (r) {
+    this.belege.push({ art: "kennzahl", daten: r });
+    return "B" + this.belege.length;
+  };
+  KiFragen.prototype.beleg = function (nr) { return this.belege[nr - 1]; };
+
+  KiFragen.prototype.wertartText = function (r) {
+    const M = this.c.M;
+    if (r.zeile === undefined) return null;
+    const wa = M.w.wa[r.zeile];
+    return wa === "IST" ? "Ist (Jahresabschluss)" : wa === "VORL_IST" ? "vorläufiges Ist" : "Plan";
+  };
+
+  /* Kennzahl wie im Dashboard (inkl. Ist → vorläufiges Ist), als knappes Objekt mit Beleg. */
+  KiFragen.prototype.kennzahl = function (k, j, pb, pos, wa, bez) {
+    const c = this.c, M = c.M;
+    const wb = (M.d.positionen.find((p) => p.code === pos) || {}).wertbasis || "ERGEBNIS";
+    const r = M.kennzahl(k, j, pb, pos, wa, wb, bez);
+    Object.assign(r, { k: k, j: j, pb: pb, pos: pos, wa: wa, wb: wb, bez: bez });
+    const aus = { kommune: c.name(k), jahr: j, pb: pb, wert: rund(r.v) };
+    if (r.v === null) { aus.luecke = r.grund; return { aus: aus, r: r }; }
+    aus.einheit = c.K.bezug[bez].einheit;
+    if (bez !== "ABS") aus.betrag_eur = rund(r.b);
+    aus.wertart = this.wertartText(r);
+    if (M.w.ki[r.zeile]) aus.ki_wert = true;
+    const pr = M.w.pr[r.zeile];
+    if (pr && (pr.indexOf(":F") >= 0 || pr.indexOf(":W") >= 0)) aus.pruefhinweis = pr;
+    aus.beleg = this.belegNr(r);
+    return { aus: aus, r: r };
+  };
+
+  KiFragen.prototype.kommunenAus = function (liste) {
+    const c = this.c, alle = c.D.kommunen.map((k) => k.id);
+    if (!Array.isArray(liste) || !liste.length) return alle;
+    const nachName = {};
+    c.D.kommunen.forEach((k) => { nachName[k.name.toLowerCase()] = k.id; nachName[c.name(k.id).toLowerCase()] = k.id; });
+    return liste.map((x) => String(x)).map((x) => (alle.indexOf(x) >= 0 ? x : nachName[x.toLowerCase()]))
+      .filter((x, i, a) => x && a.indexOf(x) === i);
+  };
+
+  /* ---------- Werkzeuge (für Claude) ---------- */
+  KiFragen.prototype.werkzeuge = function () {
+    const c = this.c, K = c.K;
+    const pbs = c.D.pb.map((p) => p.code), bez = Object.keys(K.bezug);
+    const kommune = { type: "string", description: "Kommunen-ID (siehe Stammdaten), z. B. \"nottuln\"" };
+    return [
+      { name: "kennzahlen_abfragen",
+        description: "Liefert Werte einer Haushaltsposition je Kommune, Jahr und Produktbereich, geteilt durch eine Bezugsgröße " +
+          "(z. B. je Einwohner), dazu den Median der übrigen Kommunen je Jahr/Produktbereich. Jeder Wert hat eine Beleg-Nummer (B…), " +
+          "die in der Antwort zitiert werden muss. Fehlende Werte kommen als 'luecke' mit Grund.",
+        input_schema: { type: "object", properties: {
+          position: { type: "string", description: "Positionscode, z. B. S_ORD_ERGEBNIS (Ordentliches Ergebnis), F_S_FINANZMITTEL, A_PERSONAL" },
+          produktbereiche: { type: "array", items: { type: "string", enum: pbs }, description: "PB-Codes; 00 = Gesamthaushalt" },
+          jahre: { type: "array", items: { type: "integer" } },
+          kommunen: { type: "array", items: kommune, description: "leer = alle 11" },
+          wertart: { type: "string", enum: ["IST", "PLAN"], description: "IST = Jahresabschluss, sonst vorläufiges Ist (gekennzeichnet); PLAN = Haushaltsplan" },
+          bezug: { type: "string", enum: bez, description: "Bezugsgröße; ABS = absolut in €" },
+        }, required: ["position", "produktbereiche", "jahre", "wertart", "bezug"] } },
+      { name: "werttreiber",
+        description: "Zerlegt eine Hauptkennzahl einer Kommune in ihre Ertrags-/Aufwandsarten (bzw. Ein-/Auszahlungen) und vergleicht " +
+          "jede Zeile mit dem Median der übrigen Kommunen oder einer einzelnen Kommune. Abweichung > 0 = haushaltsgünstiger.",
+        input_schema: { type: "object", properties: {
+          kommune: kommune,
+          vergleich: { type: "string", description: "\"median\" oder Kommunen-ID" },
+          kennzahl: { type: "string", enum: K.haupt.map((h) => h.id), description: "HK1 = Ordentliches Ergebnis, HK2 = Finanzmittelüberschuss" },
+          jahr: { type: "integer" }, produktbereich: { type: "string", enum: pbs },
+          wertart: { type: "string", enum: ["IST", "PLAN"] }, bezug: { type: "string", enum: bez },
+        }, required: ["kommune", "vergleich", "kennzahl", "jahr", "produktbereich", "wertart", "bezug"] } },
+      { name: "produkte",
+        description: "Produkte (Ebene unter dem Produktbereich) einer Kommune mit ordentlichen Erträgen, Aufwendungen und Ergebnis in €. " +
+          "Nottuln veröffentlicht nur Produktbereiche, dort ist die Liste leer.",
+        input_schema: { type: "object", properties: { kommune: kommune, produktbereich: { type: "string", enum: pbs },
+          jahr: { type: "integer" }, wertart: { type: "string", enum: ["IST", "PLAN"] } },
+        required: ["kommune", "produktbereich", "jahr", "wertart"] } },
+      { name: "strukturdaten",
+        description: "Amtliche Strukturdaten (IT.NRW) je Kommune und Jahr: Einwohner, Altersgruppen, Flächen, Schüler*innen, Schulen, Kita-Kinder und -Plätze.",
+        input_schema: { type: "object", properties: { kommunen: { type: "array", items: kommune },
+          jahre: { type: "array", items: { type: "integer" } } }, required: ["jahre"] } },
+    ];
+  };
+
+  KiFragen.prototype.ausfuehren = function (name, e) {
+    const c = this.c, M = c.M;
+    const jahrOk = (j) => Number.isInteger(j) && M.jahre.indexOf(j) >= 0;
+    const fehler = (t) => ({ fehler: t });
+    if (name === "kennzahlen_abfragen") {
+      if (!M.posName[e.position]) return fehler("Unbekannte Position " + e.position + ". Gültig: " + Object.keys(M.posName).join(", "));
+      if (!c.K.bezug[e.bezug]) return fehler("Unbekannte Bezugsgröße");
+      const jahre = (e.jahre || []).filter(jahrOk), pbs = (e.produktbereiche || []).filter((p) => M.pbName[p]);
+      if (!jahre.length || !pbs.length) return fehler("Jahre (" + M.jahre.join(", ") + ") und Produktbereiche angeben");
+      const ks = this.kommunenAus(e.kommunen);
+      if (ks.length * jahre.length * pbs.length > 600) return fehler("Zu viele Kombinationen (max. 600) – bitte eingrenzen");
+      const werte = [], median = [];
+      jahre.forEach((j) => pbs.forEach((pb) => {
+        ks.forEach((k) => werte.push(this.kennzahl(k, j, pb, e.position, e.wertart, e.bezug).aus));
+        const alle = c.D.kommunen.map((k) => k.id).filter((k) => k !== c.FOKUS)
+          .map((k) => this.kennzahl(k, j, pb, e.position, e.wertart, e.bezug).r.v);
+        const l = M.lage(alle, "median");
+        median.push({ jahr: j, pb: pb, median_ohne_fokus: rund(l.v), n: l.n });
+      }));
+      return { position: M.posName[e.position], bezug: c.bezugTitel(e.bezug), werte: werte, median: median };
+    }
+    if (name === "werttreiber") {
+      const h = c.K.haupt.find((x) => x.id === e.kennzahl);
+      const ks = this.kommunenAus([e.kommune]);
+      if (!h || !ks.length || !jahrOk(e.jahr) || !M.pbName[e.produktbereich] || !c.K.bezug[e.bezug]) return fehler("Ungültige Angaben");
+      const k = ks[0], vk = e.vergleich === "median" ? null : this.kommunenAus([e.vergleich])[0];
+      const gruppe = c.D.kommunen.map((x) => x.id).filter((x) => x !== k);
+      const zeilen = [];
+      const lauf = (n, t) => {
+        const f = this.kennzahl(k, e.jahr, e.produktbereich, n.p, e.wertart, e.bezug);
+        let v;
+        if (vk) v = this.kennzahl(vk, e.jahr, e.produktbereich, n.p, e.wertart, e.bezug).aus;
+        else { const l = M.lage(gruppe.map((x) => this.kennzahl(x, e.jahr, e.produktbereich, n.p, e.wertart, e.bezug).r.v), "median");
+          v = { wert: rund(l.v), n: l.n }; }
+        zeilen.push({ ebene: t, position: M.posName[n.p], code: n.p, kommune: f.aus, vergleich: v,
+          abweichung: f.aus.wert === null || v.wert === null ? null : rund(f.aus.wert - v.wert) });
+        n.k.forEach((x) => lauf(x, t + 1));
+      };
+      lauf(h.baum, 0);
+      return { kennzahl: h.titel, vergleich: vk ? c.name(vk) : "Median der übrigen Kommunen", bezug: c.bezugTitel(e.bezug),
+        hinweis: "Abweichung = Kommune − Vergleich; positiv = haushaltsgünstiger. Mediane je Zeile addieren sich nicht.", zeilen: zeilen };
+    }
+    if (name === "produkte") {
+      const k = this.kommunenAus([e.kommune])[0];
+      if (!k || !jahrOk(e.jahr)) return fehler("Ungültige Angaben");
+      const liste = M.produkteImPb(k, e.produktbereich, e.jahr, e.wertart);
+      return { kommune: c.name(k), produkte: liste.map((p) => {
+        const w = (pos) => (p.pos[pos] === undefined ? null : rund(M.p.b[p.pos[pos]]));
+        return { nr: p.nr, name: p.name, ertraege: w("S_ORD_ERTRAEGE"), aufwendungen: w("S_ORD_AUFWAND"), ergebnis: w("S_ORD_ERGEBNIS"),
+          vorlaeufig: !!p.vorl };
+      }), hinweis: liste.length ? "Beträge in €; Beleg über den Produktbereich im Dashboard." : "keine Produktwerte" };
+    }
+    if (name === "strukturdaten") {
+      const ks = this.kommunenAus(e.kommunen), jahre = (e.jahre || []).filter((j) => Number.isInteger(j));
+      const codes = Object.keys(c.D.bezug);
+      const zeilen = [];
+      ks.forEach((k) => jahre.forEach((j) => {
+        const z = { kommune: c.name(k), jahr: j };
+        codes.forEach((cd) => { const b = M.bezug(cd, k, j); z[cd] = b ? b.v : null; });
+        zeilen.push(z);
+      }));
+      const legende = {};
+      codes.forEach((cd) => (legende[cd] = c.K.bezug[cd] ? c.K.bezug[cd].kurz + " (Stichtag " + c.K.bezug[cd].stichtag + ")" : "öffentliche Schulen (Anzahl)"));
+      return { legende: legende, zeilen: zeilen, hinweis: "null = Lücke (z. B. Altersgruppen 2022 von IT.NRW gesperrt)" };
+    }
+    return fehler("Unbekanntes Werkzeug " + name);
+  };
+
+  /* ---------- Systemanweisung ---------- */
+  KiFragen.prototype.system = function () {
+    const c = this.c, M = c.M, D = c.D, K = c.K;
+    const pos = [];
+    K.haupt.forEach((h) => (function lauf(n, t) { pos.push("  ".repeat(t) + n.p + " = " + M.posName[n.p]); n.k.forEach((x) => lauf(x, t + 1)); })(h.baum, 0));
+    const hinweise = D.hinweise.map((x) => `${c.name(x.kommune_id)}, PB ${x.pb_code}: ${x.grund}`).join("\n");
+    return [
+      "Du beantwortest Fragen des Kämmerers der Gemeinde Nottuln zum interkommunalen Finanzvergleich (Nottuln und 10 Kommunen im Kreis Coesfeld, NKF NRW).",
+      "",
+      "Regeln:",
+      "- Antworte auf Deutsch, kurz und verständlich für Verwaltungsleute: zuerst die Antwort in 1–3 Sätzen, dann höchstens einige Stichpunkte oder eine kleine Tabelle.",
+      "- Nutze ausschließlich Zahlen aus den Werkzeugen. Rechne nichts hinzu, schätze nichts. Fehlt ein Wert, sag das (Lücke bleibt Lücke).",
+      "- Setze hinter jede Zahl, die aus einem Werkzeug stammt, ihren Beleg in eckigen Klammern, z. B. „−152 €/EW [B3]“. Mediane haben keinen Beleg.",
+      "- Vorzeichen wie im NKF: Erträge/Einzahlungen positiv, Aufwendungen/Auszahlungen negativ. Höherer Wert = haushaltsgünstiger. Sag nie etwas über Leistungsqualität.",
+      "- Kennzeichne vorläufige Werte („vorläufiges Ist“) und KI-ausgelesene Werte (ki_wert) als solche. Alle Werte sind vorläufig und unbereinigt.",
+      "- Bei Vergleichen nenne die Bezugsgröße und das Jahr. Mische nicht Plan und Ist in einer Aussage, ohne es zu sagen.",
+      "- Weise auf eingeschränkte Vergleichbarkeit hin, wenn sie die Frage betrifft (Liste unten), besonders Jugendamt (PB 06/16).",
+      "- Wenn die Frage mit den Daten nicht zu beantworten ist, sag das klar und nenne, welche Daten fehlen.",
+      "- Eigene Einschätzungen (z. B. mögliche Ursachen) nur als solche kennzeichnen („Mögliche Erklärung, nicht aus den Daten belegt: …“).",
+      "",
+      "Stammdaten:",
+      "Kommunen (id = Name, Jugendamt): " + D.kommunen.map((k) => `${k.id} = ${c.name(k.id)} (${k.jugendamt === "eigenes" ? "eigenes Jugendamt" : "Kreisjugendamt"})`).join("; "),
+      "Fokus-Kommune: " + c.name(c.FOKUS),
+      "Produktbereiche: " + D.pb.map((p) => p.code + " " + p.name).join("; "),
+      "Jahre: " + M.jahre.join(", ") + ". Im Dashboard gerade gewählt: " + (c.S.wertart === "IST" ? "Ist" : "Plan") + " " + c.S.jahr + ".",
+      "Bezugsgrößen: " + Object.keys(K.bezug).map((b) => b + " = " + K.bezug[b].titel).join("; "),
+      "Positionen (Werttreiberbaum):\n" + pos.join("\n"),
+      "Sondereffekte: " + JSON.stringify(M.sondereffekt),
+      "Eingeschränkte Vergleichbarkeit (nur gekennzeichnet, nicht umgerechnet):\n" + (hinweise || "keine"),
+      "Datenstand: " + D.meta.db_datei + ", Werte " + D.meta.kennzeichnung + ".",
+    ].join("\n");
+  };
+
+  /* ---------- API ---------- */
+  async function anfrage(schluessel, body) {
+    let r;
+    try {
+      r = await fetch(API, { method: "POST", headers: {
+        "content-type": "application/json", "x-api-key": schluessel, "anthropic-version": "2026-10-21",
+        "anthropic-dangerous-direct-browser-access": "true" }, body: JSON.stringify(body) });
+    } catch (e) {
+      throw new Error("Keine Verbindung zur KI (Netzwerk oder Firewall der Verwaltung blockiert api.anthropic.com).");
+    }
+    const j = await r.json().catch(() => null);
+    if (!r.ok) {
+      const m = j && j.error && j.error.message ? j.error.message : "HTTP " + r.status;
+      if (r.status === 401) throw new Error("API-Schlüssel ungültig (" + m + ").");
+      if (r.status === 429) throw new Error("Zu viele Anfragen oder Guthaben aufgebraucht – kurz warten bzw. Guthaben prüfen (" + m + ").");
+      if (r.status === 529 || r.status >= 500) throw new Error("Der KI-Dienst ist gerade überlastet – bitte gleich noch einmal fragen.");
+      throw new Error("Fehler der KI-Schnittstelle: " + m);
+    }
+    return j;
+  }
+
+  KiFragen.prototype.fragen = async function (frage, neuZeichnen) {
+    if (this.laeuft || !frage.trim()) return;
+    if (!this.schluessel) { this.anzeige.push({ frage: frage, fehler: "Bitte zuerst einen API-Schlüssel eintragen (oder unten „Ohne Schlüssel“ nutzen)." }); neuZeichnen(); return; }
+    const eintrag = { frage: frage, protokoll: [], html: "" };
+    this.anzeige.push(eintrag);
+    this.laeuft = true; neuZeichnen();
+    const vorher = this.verlauf.length;
+    this.verlauf.push({ role: "user", content: frage });
+    try {
+      const system = [{ type: "text", text: this.system(), cache_control: { type: "ephemeral" } }];
+      const tools = this.werkzeuge();
+      for (let runde = 0; runde < MAX_RUNDEN; runde++) {
+        const antwort = await anfrage(this.schluessel, { model: this.modell, max_tokens: 16000, system: system, tools: tools,
+          messages: this.verlauf });
+        this.verlauf.push({ role: "assistant", content: antwort.content });
+        if (antwort.stop_reason === "tool_use") {
+          const ergebnisse = antwort.content.filter((b) => b.type === "tool_use").map((b) => {
+            let inhalt, fehler = false;
+            try { inhalt = this.ausfuehren(b.name, b.input || {}); fehler = !!inhalt.fehler; }
+            catch (e) { inhalt = { fehler: String(e.message || e) }; fehler = true; }
+            eintrag.protokoll.push(b.name + " " + JSON.stringify(b.input));
+            return { type: "tool_result", tool_use_id: b.id, content: JSON.stringify(inhalt), is_error: fehler };
+          });
+          this.verlauf.push({ role: "user", content: ergebnisse });
+          neuZeichnen();
+          continue;
+        }
+        if (antwort.stop_reason === "pause_turn") continue;
+        const text = antwort.content.filter((b) => b.type === "text").map((b) => b.text).join("\n\n");
+        if (antwort.stop_reason === "refusal") eintrag.fehler = "Die KI hat die Antwort abgelehnt. Bitte die Frage anders formulieren.";
+        else if (antwort.stop_reason === "max_tokens") eintrag.fehler = "Antwort wurde abgeschnitten (zu lang).";
+        eintrag.html = this.darstellen(text);
+        break;
+      }
+      if (!eintrag.html && !eintrag.fehler) eintrag.fehler = "Keine Antwort nach " + MAX_RUNDEN + " Datenabfragen – bitte Frage eingrenzen.";
+    } catch (e) {
+      eintrag.fehler = e.message;
+      this.verlauf.length = vorher;         // fehlgeschlagene Runde verwerfen, Gespräch bleibt gültig
+    }
+    this.laeuft = false; neuZeichnen();
+  };
+
+  /* Kleines Markdown: Absätze, **fett**, Listen, Tabellen, Überschriften; [B12] → anklickbarer Beleg. */
+  KiFragen.prototype.darstellen = function (md) {
+    const zeilen = md.split("\n"), aus = [];
+    let liste = false, tabelle = [];
+    const inline = (t) => esc(t).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
+      .replace(/\[(B\d+(?:\s*,\s*B\d+)*)\]/g, (m, g) => g.split(/\s*,\s*/).map((b) => {
+        const n = +b.slice(1);
+        return this.belege[n - 1] ? `<span class="beleg-link" tabindex="0" data-kibeleg="${n}" title="Beleg anzeigen">[${n}]</span>` : `[${esc(b)}]`;
+      }).join(""));
+    const tabelleAus = () => {
+      if (!tabelle.length) return;
+      const z = tabelle.filter((t) => !/^\|?\s*:?-{2,}/.test(t)).map((t) => t.replace(/^\||\|$/g, "").split("|"));
+      aus.push("<table>" + z.map((r, i) => "<tr>" + r.map((x) => (i ? "<td>" : "<th>") + inline(x.trim()) + (i ? "</td>" : "</th>")).join("") + "</tr>").join("") + "</table>");
+      tabelle = [];
+    };
+    zeilen.forEach((z) => {
+      if (/^\s*\|/.test(z)) { tabelle.push(z.trim()); return; }
+      tabelleAus();
+      const li = z.match(/^\s*(?:[-*]|\d+\.)\s+(.*)/);
+      if (li) { if (!liste) { aus.push("<ul>"); liste = true; } aus.push("<li>" + inline(li[1]) + "</li>"); return; }
+      if (liste) { aus.push("</ul>"); liste = false; }
+      const h = z.match(/^#{1,4}\s+(.*)/);
+      if (h) aus.push("<h4>" + inline(h[1]) + "</h4>");
+      else if (z.trim()) aus.push("<p>" + inline(z) + "</p>");
+    });
+    tabelleAus();
+    if (liste) aus.push("</ul>");
+    return aus.join("");
+  };
+
+  /* ---------- Ohne Schlüssel: Datenauszug zum Kopieren ---------- */
+  KiFragen.prototype.auszug = function (frage) {
+    const c = this.c, M = c.M, D = c.D, j = c.S.jahr;
+    const z = (v) => (v === null || v === undefined ? "" : String(Math.round(v)));
+    const kz = (k, jj, pb, pos, wa) => {
+      const wb = pos.startsWith("F_") ? "FINANZ" : "ERGEBNIS";
+      const r = M.kennzahl(k, jj, pb, pos, wa, wb, "EW");
+      return r.v === null ? "" : z(r.v) + (r.vorl ? "v" : "");
+    };
+    const zeilen = [];
+    zeilen.push("Du bist Assistent der Kämmerei Nottuln. Beantworte die Frage am Ende NUR mit den folgenden Daten (öffentliche Haushaltsdaten, " +
+      "vorläufig und unbereinigt). Nichts schätzen; fehlende Werte als Lücke benennen. Vorzeichen NKF: Erträge +, Aufwendungen −; höher = haushaltsgünstiger. " +
+      "Werte in € je Einwohner (EW am 31.12.). „v“ = vorläufiges Ist (kein Jahresabschluss). Leeres Feld = Lücke.");
+    zeilen.push("");
+    zeilen.push(`# A) Jahr ${j}: je Kommune und Produktbereich (OE = Ordentliches Ergebnis, FM = Finanzmittelüberschuss), Ist bzw. Plan`);
+    zeilen.push("Kommune;PB;OE_Ist;OE_Plan;FM_Ist;FM_Plan");
+    D.kommunen.forEach((k) => D.pb.forEach((p) => {
+      const w = [kz(k.id, j, p.code, "S_ORD_ERGEBNIS", "IST"), kz(k.id, j, p.code, "S_ORD_ERGEBNIS", "PLAN"),
+        kz(k.id, j, p.code, "F_S_FINANZMITTEL", "IST"), kz(k.id, j, p.code, "F_S_FINANZMITTEL", "PLAN")];
+      if (w.some((x) => x)) zeilen.push([c.name(k.id), p.code].concat(w).join(";"));
+    }));
+    zeilen.push("");
+    zeilen.push("# B) Gesamthaushalt im Zeitverlauf, Ordentliches Ergebnis je EW (Ist; sonst vorläufig „v“)");
+    zeilen.push("Kommune;" + M.jahre.join(";"));
+    D.kommunen.forEach((k) => zeilen.push(c.name(k.id) + ";" + M.jahre.map((jj) => kz(k.id, jj, "00", "S_ORD_ERGEBNIS", "IST")).join(";")));
+    zeilen.push("");
+    const blaetter = [];
+    (function lauf(n) { if (!n.k.length) blaetter.push(n.p); n.k.forEach(lauf); })(c.K.haupt[0].baum);
+    zeilen.push(`# C) Gesamthaushalt ${j}, Ertrags- und Aufwandsarten je EW (Ist)`);
+    zeilen.push("Kommune;" + blaetter.map((p) => M.posName[p]).join(";"));
+    D.kommunen.forEach((k) => zeilen.push(c.name(k.id) + ";" + blaetter.map((p) => kz(k.id, j, "00", p, "IST")).join(";")));
+    zeilen.push("");
+    zeilen.push(`# D) Strukturdaten ${j} (IT.NRW)`);
+    const codes = ["EW", "U18", "AB65", "KM2", "SCHUELER", "KITA"];
+    zeilen.push("Kommune;" + codes.map((cd) => c.K.bezug[cd].kurz).join(";"));
+    D.kommunen.forEach((k) => zeilen.push(c.name(k.id) + ";" + codes.map((cd) => { const b = M.bezug(cd, k.id, j); return b ? z(b.v) : ""; }).join(";")));
+    zeilen.push("");
+    zeilen.push("# E) Eingeschränkte Vergleichbarkeit");
+    D.hinweise.forEach((x) => zeilen.push(`${c.name(x.kommune_id)}, PB ${x.pb_code}: ${x.grund}`));
+    zeilen.push("");
+    zeilen.push("Frage: " + (frage || "(hier Frage eintragen)"));
+    return zeilen.join("\n");
+  };
+
+  /* ---------- Oberfläche ---------- */
+  KiFragen.prototype.html = function () {
+    const beispiele = [
+      "Warum ist das ordentliche Ergebnis von Nottuln schlechter als der Median?",
+      "Wo gibt Nottuln je Einwohner am meisten mehr aus als vergleichbare Kommunen?",
+      "Wie haben sich die Personalaufwendungen je Einwohner seit 2019 entwickelt?",
+      "Wie hoch ist der Zuschussbedarf je Schüler*in im Vergleich?",
+      "Welche Kommune hat das beste Finanzmittelergebnis und warum?",
+    ];
+    let h = `<div class="karte"><h2>Fragen an die Daten</h2>
+      <p class="klein">Fragen in Alltagssprache stellen. Die KI (Claude von Anthropic) rechnet nur mit den Daten dieses Dashboards und belegt jede Zahl –
+      Klick auf [1], [2] … öffnet die Quelle mit Seite. <b>KI-Antworten sind Vorschläge</b>: bitte über die Belege prüfen.</p>
+      <div class="beispiele">${beispiele.map((b) => `<button type="button" data-ki-beispiel="${esc(b)}">${esc(b)}</button>`).join("")}</div>
+      <div class="ki-frage"><textarea id="ki-text" placeholder="Ihre Frage …" aria-label="Frage"></textarea>
+      <div style="display:flex;flex-direction:column;gap:6px"><button type="button" class="knopf" id="ki-los" ${this.laeuft ? "disabled" : ""}>${this.laeuft ? "denkt nach …" : "Fragen"}</button>
+      <button type="button" class="knopf zweit" id="ki-neu" title="Gesprächsverlauf löschen">Neues Gespräch</button></div></div>`;
+    this.anzeige.slice().reverse().forEach((a, i) => {
+      h += `<div class="ki-antwort"><p><b>Frage:</b> ${esc(a.frage)}</p>`;
+      if (a.html) h += `<p class="klein"><span class="ki">KI</span> Antwort von ${esc(MODELLE.find((m) => m[0] === this.modell)[1].split(" (")[0])} – vorläufig, Zahlen über Belege prüfen</p>` + a.html;
+      else if (!a.fehler && this.laeuft && i === 0) h += `<p class="klein">Die KI fragt Daten ab … (${a.protokoll.length} Abfragen)</p>`;
+      if (a.fehler) h += `<p class="fehler-text">${esc(a.fehler)}</p>`;
+      if (a.protokoll && a.protokoll.length) h += `<details class="ki-protokoll"><summary>Abgefragte Daten (${a.protokoll.length})</summary><ul>${a.protokoll.map((p) => `<li><code>${esc(p)}</code></li>`).join("")}</ul></details>`;
+      h += `</div>`;
+    });
+    h += `</div>`;
+    h += `<div class="karte ki-einstellungen"><details ${this.schluessel ? "" : "open"}><summary><b>Einrichtung</b> (einmalig, ${this.schluessel ? "Schlüssel ist eingetragen" : "noch kein Schlüssel"})</summary>
+      <p class="klein">Für die Antworten hier braucht es einen API-Schlüssel von Anthropic (console.anthropic.com → API Keys). Abgerechnet wird je Frage
+      nach Verbrauch (meist wenige Cent), keine Lizenz, keine Installation. Gesendet werden nur die Frage und öffentliche Daten aus diesem Dashboard.</p>
+      <label>API-Schlüssel <input type="password" id="ki-schluessel" autocomplete="off" value="${esc(this.schluessel)}" placeholder="sk-ant-…"></label>
+      <label><input type="checkbox" id="ki-merken" ${this.merken ? "checked" : ""}> in diesem Browser merken (sonst nur bis zum Schließen)</label>
+      <label>Modell <select id="ki-modell">${MODELLE.map((m) => `<option value="${m[0]}" ${m[0] === this.modell ? "selected" : ""}>${esc(m[1])}</option>`).join("")}</select></label>
+      </details></div>`;
+    h += `<div class="karte"><details><summary><b>Ohne Schlüssel:</b> Frage + Datenauszug kopieren und in einen KI-Assistenten einfügen</summary>
+      <p class="klein">Kopiert eine Anweisung, die wichtigsten Kennzahlen (Jahr ${this.c.S.jahr}, alle Kommunen und Produktbereiche, Zeitreihe, Strukturdaten)
+      und Ihre Frage. In Microsoft Copilot, claude.ai o. Ä. einfügen. Ohne anklickbare Belege; bei langen Auszügen begrenzen manche Assistenten die Eingabelänge.</p>
+      <button type="button" class="knopf zweit" id="ki-kopieren">Frage + Daten kopieren</button> <span class="klein" id="ki-kopiert"></span>
+      <textarea id="ki-auszug" readonly style="width:100%;height:120px;margin-top:8px;font:12px monospace" hidden></textarea></details></div>`;
+    return h;
+  };
+
+  KiFragen.prototype.verdrahten = function (wurzelEl, neuZeichnen) {
+    const $ = (s) => wurzelEl.querySelector(s);
+    const text = $("#ki-text");
+    if (this.entwurf) text.value = this.entwurf;
+    text.addEventListener("input", () => (this.entwurf = text.value));
+    const los = () => { const f = text.value; this.entwurf = ""; this.fragen(f, neuZeichnen); };
+    $("#ki-los").addEventListener("click", los);
+    text.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) los(); });
+    $("#ki-neu").addEventListener("click", () => { this.verlauf = []; this.anzeige = []; this.belege = []; neuZeichnen(); });
+    wurzelEl.querySelectorAll("[data-ki-beispiel]").forEach((b) => b.addEventListener("click", () => {
+      text.value = b.dataset.kiBeispiel; this.entwurf = text.value; text.focus(); }));
+    const speichern = () => {
+      this.schluessel = $("#ki-schluessel").value.trim(); this.merken = $("#ki-merken").checked;
+      try { if (this.merken && this.schluessel) wurzel.localStorage.setItem(SPEICHER, this.schluessel); else wurzel.localStorage.removeItem(SPEICHER); }
+      catch (e) { /* ohne Speicher */ }
+    };
+    $("#ki-schluessel").addEventListener("change", speichern);
+    $("#ki-merken").addEventListener("change", speichern);
+    $("#ki-modell").addEventListener("change", (e) => (this.modell = e.target.value));
+    $("#ki-kopieren").addEventListener("click", () => {
+      const t = this.auszug(text.value), feld = $("#ki-auszug");
+      feld.hidden = false; feld.value = t; feld.select();
+      const fertig = (ok) => ($("#ki-kopiert").textContent = ok ? `kopiert (${t.length.toLocaleString("de-DE")} Zeichen)` : "Bitte markierten Text mit Strg+C kopieren.");
+      try {
+        if (navigator.clipboard && wurzel.isSecureContext) navigator.clipboard.writeText(t).then(() => fertig(true), () => fertig(document.execCommand("copy")));
+        else fertig(document.execCommand("copy"));
+      } catch (e) { fertig(false); }
+    });
+  };
+
+  wurzel.KiFragen = KiFragen;
+})(window);
+
+/* Oberfläche: Zustand, Filter, Seiten, Beleg. Rechnet nur über Modell (modell.js), zeichnet über Diagramme. */
+(function () {
+  "use strict";
+  const D = JSON.parse(document.getElementById("daten").textContent);
+  const M = new Modell(D);
+  const K = D.katalog;
+  // Ansicht nur Haushalt/Ist [E Alexander 07.12.]; die tatsächliche Wertart der Zeile steht in WERTART_LANG.
+  const WERTART = { PLAN: "Haushalt (Plan)", IST: "Ist" };
+  const WERTART_LANG = { PLAN: "Plan (Haushaltsplan)", VORL_IST: "vorläufiges Ist (Jahresabschluss liegt nicht vor)",
+    IST: "Ist (Jahresabschluss)" };
+  const WERTBASIS = { ERGEBNIS: "Ergebnisrechnung", FINANZ: "Finanzrechnung" };
+  // Fokus-Kommune: Standard Nottuln (Auftraggeber); wählbar, damit auch liefernde Nachbarn ihre Sicht bekommen (M43).
+  const FOKUS_STANDARD = "nottuln";
+  let FOKUS = FOKUS_STANDARD;
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+
+  /* ---------- Zustand ---------- */
+  const S = {
+    seite: "blick", kennzahl: "HK1", knoten: "S_ORD_ERGEBNIS", pb: "00", wertart: "IST", jahr: null,
+    bezug: "EW", vergleich: "MEDIAN", gruppe: new Set(D.kommunen.map((k) => k.id).filter((k) => k !== FOKUS)),
+    anonym: false, produktKommune: null, tabellen: new Set(),
+  };
+
+  function hk() { return K.haupt.find((h) => h.id === S.kennzahl); }
+  function wb() { return hk().wertbasis; }
+
+  /* Standardjahr: jüngstes Jahr, in dem mind. 9 von 11 Kommunen die Spitzenkennzahl (PB 00) haben. */
+  function standardJahr(wa, pos, basis) {
+    const jahre = M.jahre.slice().reverse();
+    return jahre.find((j) => M.abdeckung(j, "00", pos, wa, basis) >= 9) || jahre[0];
+  }
+
+  /* ---------- Hilfen ---------- */
+  function esc(s) {
+    return String(s === null || s === undefined ? "" : s).replace(/[&<>"']/g,
+      (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+  const nf0 = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 0 });
+  const nf1 = new Intl.NumberFormat("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const nf2 = new Intl.NumberFormat("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  function zahl(v, einheit) {
+    if (v === null || v === undefined || !isFinite(v)) return "–";
+    if (Number.isInteger(v) && Math.abs(v) < 1e6) return nf0.format(v).replace("-", "−") + (einheit ? " " + einheit : "");
+    const a = Math.abs(v);
+    let t;
+    if (a >= 1e6) t = nf2.format(v / 1e6) + " Mio.";
+    else if (a >= 100) t = nf0.format(v);
+    else if (a >= 10) t = nf1.format(v);
+    else t = nf2.format(v);
+    return t.replace("-", "−") + (einheit ? " " + einheit : "");
+  }
+  function euro(v, achse) {
+    if (achse && Math.abs(v) >= 1e6) return (nf1.format(v / 1e6) + " Mio.").replace("-", "−");
+    return zahl(v, achse ? "" : "€");
+  }
+  function prozent(v) { return v === null || !isFinite(v) ? "–" : (v > 0 ? "+" : "") + nf1.format(v).replace("-", "−") + " %"; }
+  function plus(v, f) { return v === null ? "–" : (v > 0 ? "+" : "") + f(v); }
+
+  // Anonymisierung (F7): Fokus bleibt sichtbar, alle anderen „Kommune A…“ in fester alphabetischer Folge.
+  let ANON = {};
+  function anonAufbauen() {
+    ANON = {};
+    D.kommunen.filter((k) => k.id !== FOKUS).forEach((k, i) => (ANON[k.id] = "Kommune " + String.fromCharCode(65 + i)));
+  }
+  anonAufbauen();
+  function fokusSetzen(id) {
+    if (!M.kommuneNach[id] || id === FOKUS) return;
+    FOKUS = id;
+    S.gruppe = new Set(D.kommunen.map((k) => k.id).filter((k) => k !== FOKUS));
+    if (S.vergleich === FOKUS) S.vergleich = "MEDIAN";
+    S.produktKommune = null;
+    anonAufbauen();
+    KI.c.FOKUS = FOKUS;   // KI wird vor dem ersten Aufruf angelegt (start)
+  }
+  function name(id) { return S.anonym && id !== FOKUS ? ANON[id] : (M.kommuneNach[id] || {}).name || id; }
+  function pbLabel(pb) { return pb === "00" ? "Gesamthaushalt" : pb + " " + M.pbName[pb]; }
+  function bezugTitel(b) { return K.bezug[b].titel; }
+  function lageName() { return S.vergleich === "MITTEL" ? "Mittelwert" : "Median"; }
+  function mass() { return S.vergleich === "MITTEL" ? "mittel" : "median"; }
+  function gruppeIds() { return D.kommunen.map((k) => k.id).filter((k) => S.gruppe.has(k)); }
+  function vergleichKommune() { return S.vergleich === "MEDIAN" || S.vergleich === "MITTEL" ? null : S.vergleich; }
+
+  /* S02 (Σ PB 01–17 = Gesamt) ist bei einem Gesamtwert nur aussagekräftig, wenn alle besetzten PB einen Wert haben.
+     Fehlen PB-Werte (z. B. Teilergebnis nur als Scan), ist die Prüfung „nicht möglich“ – kein Fehler des Gesamtwerts.
+     Rückgabe: Liste der fehlenden PB oder null. (Gleiche Logik in der Prüfliste 20_Pruefungen/…_S02_Hauptkennzahlen.) */
+  function s02PbFehlen(i) {
+    if (M.w.pb[i] !== "00") return null;
+    const fehlt = [];
+    for (let n = 1; n <= 17; n++) {
+      const pb = (n < 10 ? "0" : "") + n;
+      if (!M.betragStrikt(M.w.k[i], M.w.j[i], pb, M.w.pos[i], M.w.wa[i], M.w.wb[i]) &&
+        !M.nichtBesetzt.has(M.w.k[i] + "|" + M.w.j[i] + "|" + pb)) fehlt.push(pb);
+    }
+    return fehlt.length ? fehlt : null;
+  }
+  function prText(i) {
+    const pr = M.w.pr[i];
+    if (!pr || pr.indexOf("S02:F") < 0) return pr;
+    const fehlen = s02PbFehlen(i);
+    return fehlen ? pr.replace("S02:F", "S02:H nicht prüfbar, PB " + fehlen.join("/") + " fehlen in der DB") : pr;
+  }
+  function pruefMarke(i) {
+    const pr = prText(i);
+    if (!pr) return "";
+    const fehlen = pr !== M.w.pr[i];
+    const stufe = pr.indexOf(":F") >= 0 ? "F" : pr.indexOf(":W") >= 0 ? "W" : "H";
+    if (stufe === "H" && fehlen) return `<span class="marke warn" title="Summenprüfung PB = Gesamt nicht möglich: ${esc(pr)}">△</span>`;
+    if (stufe === "H") return "";
+    if (stufe === "W") return `<span class="marke warn" title="Warnung der Prüfregeln (z. B. Vorjahressprung, Ausreißer): ${esc(pr)}">△</span>`;
+    return `<span class="marke fehler" title="Fehler der Prüfregeln (z. B. Summe passt nicht): ${esc(pr)}">⚠ Prüfung</span>`;
+  }
+  /* Kennzeichen „vorl.“ (vorläufiges Ist statt Jahresabschluss) bzw. „Entwurf“ (Dokument nur im Entwurf). */
+  function vorlMarke(r) {
+    if (!r) return "";
+    if (r.vorl) return '<span class="marke vorl" title="Vorläufiges Ist: Für dieses Jahr liegt noch kein Jahresabschluss in der DB; gezeigt wird das vorläufige Ergebnis (z. B. aus dem Haushaltsplan des Folgejahres).">vorl.</span>';
+    if (r.zeile !== undefined && entwurf(r.zeile)) return '<span class="marke vorl" title="Quelle ist nur ein Entwurf (nicht beschlossen/festgestellt).">Entwurf</span>';
+    return "";
+  }
+  function entwurf(i) { const d = D.quellen_dok[M.w.q[i]]; return !!d && d[3] === "Entwurf"; }
+  function kiMarke(i) { return M.w.ki[i] ? '<span class="ki" title="KI-Vorschlag, nicht freigegeben">KI</span>' : ""; }
+
+  /* Belegregister: jede anklickbare Zahl bekommt eine Nummer; Klick öffnet den Beleg. */
+  let BELEGE = [];
+  function beleg(art, daten) { BELEGE.push({ art: art, daten: daten }); return BELEGE.length - 1; }
+  function wertZelle(r, einheitFn, extra) {
+    if (r.v === null) return `<span class="luecke" title="${esc(r.grund || "")}">${r.grund === "PB nicht besetzt" ? "n. b." : "–"}</span>`;
+    const id = beleg("kennzahl", r);
+    const marken = (r.zeile !== undefined ? kiMarke(r.zeile) + pruefMarke(r.zeile) : "") + vorlMarke(r);
+    return `<span class="beleg-link" tabindex="0" data-beleg="${id}">${(einheitFn || euro)(r.v)}</span>${marken}${extra || ""}`;
+  }
+
+  /* ---------- Rechnen auf Zustandsebene ---------- */
+  function kz(k, j, pb, pos, wa, basis, bez) {
+    const r = M.kennzahl(k, j === undefined ? S.jahr : j, pb === undefined ? S.pb : pb, pos || S.knoten,
+      wa || S.wertart, basis || wb(), bez || S.bezug);
+    r.k = k; r.j = j === undefined ? S.jahr : j; r.pb = pb === undefined ? S.pb : pb; r.pos = pos || S.knoten;
+    r.wa = wa || S.wertart; r.wb = basis || wb(); r.bez = bez || S.bezug;
+    return r;
+  }
+  function vergleichsWert(fn) {
+    const vk = vergleichKommune();
+    if (vk) { const r = fn(vk); return { v: r.v, r: r, name: name(vk) }; }
+    const werte = gruppeIds().map((k) => ({ k: k, r: fn(k) }));
+    const l = M.lage(werte.map((w) => w.r.v), mass());
+    return { v: l.v, n: l.n, name: lageName() + " Gruppe (n = " + l.n + ")", werte: werte };
+  }
+  function minN() { return Math.max(1, Math.ceil(gruppeIds().length / 2)); }
+  function abw(f, v) { return f === null || v === null || v === undefined ? null : f - v; }
+  function abwProz(f, v) { return f === null || v === null || !v ? null : ((f - v) / Math.abs(v)) * 100; }
+
+  /* ---------- Filter aufbauen ---------- */
+  function optionen(sel, liste, wert) {
+    sel.innerHTML = liste.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join("");
+    if (wert !== undefined) sel.value = wert;
+  }
+  function knotenListe() {
+    const aus = [];
+    (function lauf(n, tiefe) {
+      aus.push([n.p, "  ".repeat(tiefe) + M.posName[n.p]]);
+      n.k.forEach((c) => lauf(c, tiefe + 1));
+    })(hk().baum, 0);
+    return aus;
+  }
+  function passend(pb) { return (K.passend && K.passend[pb]) || []; }
+  function bezugListe(pb) {
+    const p = passend(pb === undefined ? S.pb : pb);
+    const l = [["EW", "je Einwohner"]];
+    p.forEach(([c], i) => l.push([c, K.bezug[c].titel + (i === 0 ? " (passend)" : "")]));
+    if (!p.some((x) => x[0] === "KM2")) l.push(["KM2", K.bezug.KM2.titel]);
+    l.push(["ABS", "absolut (€)"]);
+    return l;
+  }
+  function filterAufbauen() {
+    optionen($("#f-fokus"), D.kommunen.map((k) => [k.id, k.id === FOKUS || !S.anonym ? M.kommuneNach[k.id].name : ANON[k.id]]), FOKUS);
+    optionen($("#f-kennzahl"), K.haupt.map((h) => [h.id, h.titel.replace(" je EW", "")]), S.kennzahl);
+    optionen($("#f-knoten"), knotenListe(), S.knoten);
+    optionen($("#f-pb"), D.pb.map((p) => [p.code, pbLabel(p.code)]), S.pb);
+    $$("[data-wertart]").forEach((b) => b.setAttribute("aria-checked", b.dataset.wertart === S.wertart ? "true" : "false"));
+    optionen($("#f-jahr"), M.jahre.map((j) => [j, j]), S.jahr);
+    if (!bezugListe().some((b) => b[0] === S.bezug)) S.bezug = "EW";
+    optionen($("#f-bezug"), bezugListe(), S.bezug);
+    optionen($("#f-vergleich"), [["MEDIAN", "Median der Vergleichsgruppe"], ["MITTEL", "Mittelwert der Vergleichsgruppe"]]
+      .concat(D.kommunen.filter((k) => k.id !== FOKUS).map((k) => [k.id, name(k.id)])), S.vergleich);
+    $("#f-gruppe").innerHTML = D.kommunen.filter((k) => k.id !== FOKUS).map((k) =>
+      `<label><input type="checkbox" value="${k.id}" ${S.gruppe.has(k.id) ? "checked" : ""}> ${esc(name(k.id))}` +
+      `${k.jugendamt === "eigenes" ? ' <span class="marke" title="eigenes Jugendamt">JA</span>' : ""}</label>`).join("");
+    $("#gruppe-n").textContent = "(" + S.gruppe.size + " Kommunen)";
+    // Sichtbarkeit je Seite: Einstieg nur Haushalt/Ist + Jahr
+    const sichtbar = {
+      blick: ["wertart", "jahr"],
+      ueberblick: ["wertart", "jahr", "kennzahl", "pb", "bezug", "mehr", "knoten", "vergleich"],
+      baum: ["wertart", "jahr", "kennzahl", "pb", "bezug", "mehr", "vergleich"],
+      pb: ["wertart", "jahr", "kennzahl", "pb", "bezug", "mehr", "knoten", "vergleich"],
+      ki: [], hilfe: ["kennzahl"],
+    }[S.seite];
+    ["wertart", "jahr", "kennzahl", "pb", "bezug", "mehr", "knoten", "vergleich"].forEach((f) =>
+      ($("#feld-" + f).hidden = sichtbar.indexOf(f) < 0));
+    $(".filterleiste").hidden = !sichtbar.length;
+  }
+
+  function filterVerdrahten() {
+    $("#f-kennzahl").addEventListener("change", (e) => {
+      S.kennzahl = e.target.value; S.knoten = hk().position;
+      zeichnen();
+    });
+    $("#f-knoten").addEventListener("change", (e) => { S.knoten = e.target.value; zeichnen(); });
+    $("#f-pb").addEventListener("change", (e) => { S.pb = e.target.value; zeichnen(); });
+    $$("[data-wertart]").forEach((b) => b.addEventListener("click", () => {
+      if (S.wertart === b.dataset.wertart) return;
+      S.wertart = b.dataset.wertart;
+      if (M.abdeckung(S.jahr, "00", hk().position, S.wertart, wb()) < 3) S.jahr = standardJahr(S.wertart, hk().position, wb());
+      zeichnen();
+    }));
+    $("#f-jahr").addEventListener("change", (e) => { S.jahr = +e.target.value; zeichnen(); });
+    $("#f-bezug").addEventListener("change", (e) => { S.bezug = e.target.value; zeichnen(); });
+    $("#f-vergleich").addEventListener("change", (e) => { S.vergleich = e.target.value; zeichnen(); });
+    $("#f-gruppe").addEventListener("change", (e) => {
+      if (e.target.checked) S.gruppe.add(e.target.value); else S.gruppe.delete(e.target.value);
+      zeichnen();
+    });
+    $$("[data-gruppe]").forEach((b) => b.addEventListener("click", () => {
+      S.gruppe = new Set(D.kommunen.filter((k) => k.id !== FOKUS &&
+        (b.dataset.gruppe === "alle" || k.jugendamt !== "eigenes")).map((k) => k.id));
+      zeichnen();
+    }));
+    $("#f-fokus").addEventListener("change", (e) => { fokusSetzen(e.target.value); zeichnen(); });
+    $("#drucken").addEventListener("click", () => window.print());
+    $("#anonym").addEventListener("change", (e) => { S.anonym = e.target.checked; zeichnen(); });
+    $("#thema").addEventListener("click", () => {
+      const r = document.documentElement, dunkel = r.dataset.theme ? r.dataset.theme === "dark"
+        : matchMedia("(prefers-color-scheme: dark)").matches;
+      r.dataset.theme = dunkel ? "light" : "dark";
+    });
+    $$(".reiter button").forEach((b) => b.addEventListener("click", () => { S.seite = b.dataset.seite; zeichnen(); }));
+    document.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-beleg]");
+      if (b) belegZeigen(BELEGE[+b.dataset.beleg]);
+      const kb = e.target.closest("[data-kibeleg]");
+      if (kb) belegZeigen(KI.beleg(+kb.dataset.kibeleg));
+      const sp = e.target.closest("[data-sprung]");
+      if (sp) { springe(JSON.parse(sp.dataset.sprung)); return; }
+      const kn = e.target.closest("[data-knoten]");
+      if (kn) { S.knoten = kn.dataset.knoten; S.seite = "ueberblick"; zeichnen(); window.scrollTo(0, 0); }
+      const pb = e.target.closest("[data-pb]");
+      if (pb) { S.pb = pb.dataset.pb; S.bezug = "EW"; zeichnen(); const z = $("#pb-detail"); if (z) z.scrollIntoView({ behavior: "smooth" }); }
+      const t = e.target.closest("[data-tabelle]");
+      if (t) { const id = t.dataset.tabelle; S.tabellen.has(id) ? S.tabellen.delete(id) : S.tabellen.add(id); zeichnen(); }
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && e.target.dataset && e.target.dataset.beleg) belegZeigen(BELEGE[+e.target.dataset.beleg]);
+      if (e.key === "Enter" && e.target.dataset && e.target.dataset.kibeleg) belegZeigen(KI.beleg(+e.target.dataset.kibeleg));
+      if (e.key === "Escape") $("#beleg").hidden = true;
+    });
+    $("#beleg-zu").addEventListener("click", () => ($("#beleg").hidden = true));
+  }
+
+  /* ---------- Tooltip ---------- */
+  const TT = $("#tooltip");
+  function tip(html, e) {
+    TT.innerHTML = html; TT.hidden = false;
+    const x = Math.min(e.clientX + 14, window.innerWidth - TT.offsetWidth - 8);
+    TT.style.left = x + "px"; TT.style.top = (e.clientY + 14) + "px";
+  }
+  function tipWeg() { TT.hidden = true; }
+
+  /* ---------- Beleg ---------- */
+  function quelleHtml(q, seite) {
+    const d = D.quellen_dok[q];
+    if (!d) return "<dd>Quelle " + esc(q) + " nicht im Paket</dd>";
+    if (S.anonym) return "<dt>Quelle</dt><dd>im anonymen Modus ausgeblendet</dd>";
+    const [typ, jahr, titel, stand, url, datei, format, abruf] = d;
+    const link = url ? `<a href="${esc(url)}#page=${seite}" target="_blank" rel="noopener">Dokument öffnen, Seite ${seite}</a>` : "keine URL";
+    return `<dt>Dokument</dt><dd>${esc(titel || datei || typ)} (${esc(typ)} ${esc(jahr)})</dd>` +
+      `<dt>Beschlussstand</dt><dd>${esc(stand || "–")}</dd><dt>Format</dt><dd>${esc(format)}</dd>` +
+      `<dt>Seite</dt><dd>${esc(seite)}</dd><dt>Abruf</dt><dd>${esc(abruf)}</dd><dt>Fundstelle</dt><dd>${link}</dd>` +
+      `<dt>Datei</dt><dd>${esc(datei || "–")}</dd>`;
+  }
+  function statHtml(n) {
+    if (!n || !n.abruf) return "";
+    const s = D.quellen_stat[n.abruf] || [];
+    const kb = K.bezug[n.code];
+    return `<dt>Bezugsgröße</dt><dd>${esc(zahl(n.v))} ${esc(kb ? kb.kurz : n.code === "SCHULEN" ? "öffentliche Schulen" : n.code)}</dd>` +
+      `<dt>Statistik</dt><dd>${esc(s[0] || "")}, Tabelle ${esc(s[1] || "")}, Stichtag ${esc(n.stichtag)}, abgerufen ${esc(s[2] || "")} (GENESIS-Webservice)</dd>`;
+  }
+  function finanzBeleg(i) {
+    const m = M.w.m[i];
+    return `<dt>Betrag</dt><dd>${esc(euro(M.w.b[i]))}</dd>` +
+      `<dt>Spalte im Dokument</dt><dd>${esc(M.w.sp[i] || "–")}</dd>` + quelleHtml(M.w.q[i], M.w.s[i]) +
+      `<dt>Methode</dt><dd>${esc(D.methoden[m] || m)}${M.w.ki[i] ? ' <span class="ki">KI</span> KI-Wert, per Summenprüfung abzusichern' : ""}</dd>` +
+      `<dt>Freigabe</dt><dd>${esc(M.w.st[i])}</dd>` +
+      `<dt>Prüfregeln</dt><dd>${esc(prText(i) || "ohne Treffer")}</dd>` +
+      (M.w.n[i] > 1 ? `<dt>Fundstellen</dt><dd>${M.w.n[i]} (gezeigt: Hauptfundstelle)</dd>` : "");
+  }
+  function belegZeigen(b) {
+    if (!b) return;
+    let h = "";
+    if (b.art === "kennzahl") {
+      const r = b.daten;
+      h += `<dl><dt>Kommune</dt><dd>${esc(name(r.k))}</dd><dt>Jahr</dt><dd>${r.j}</dd>` +
+        `<dt>Produktbereich</dt><dd>${esc(pbLabel(r.pb))}</dd><dt>Position</dt><dd>${esc(M.posName[r.pos])}</dd>` +
+        `<dt>Wertart</dt><dd>${esc(WERTART_LANG[r.zeile !== undefined ? M.w.wa[r.zeile] : r.wa] || r.wa)}</dd><dt>Wertbasis</dt><dd>${esc(WERTBASIS[r.wb])}</dd>` +
+        `<dt>Kennzahl</dt><dd><b>${esc(euro(r.v))}</b> ${esc(bezugTitel(r.bez))}</dd>` +
+        (r.zeile !== undefined ? finanzBeleg(r.zeile) : "") + statHtml(r.nenner) + `</dl>`;
+      const hin = D.hinweise.filter((x) => x.kommune_id === r.k && x.pb_code === r.pb);
+      hin.forEach((x) => (h += `<div class="hinweis-box">${esc(x.hinweis)}${x.einheiten ? " – " + esc(x.einheiten) : ""} <i>(${esc(x.status)})</i></div>`));
+    } else if (b.art === "lage") {
+      h += `<p>${esc(b.daten.titel)}</p><table><tr><th>Kommune</th><th>Wert</th></tr>` +
+        b.daten.werte.map((w) => `<tr><td>${esc(name(w.k))}</td><td>${wertZelle(w.r)}</td></tr>`).join("") +
+        `</table><p class="hinweis">${lageName()} über ${b.daten.n} vorhandene Werte; fehlende Kommunen zählen nicht mit (keine Schätzung).</p>`;
+    } else if (b.art === "produkt") {
+      const i = b.daten.i;
+      h += `<dl><dt>Kommune</dt><dd>${esc(name(M.p.k[i]))}</dd><dt>Produkt</dt><dd>${esc(M.p.nr[i])} ${esc(b.daten.name || "")}</dd>` +
+        `<dt>Jahr</dt><dd>${M.p.j[i]}</dd><dt>Wertart</dt><dd>${esc(WERTART_LANG[M.p.wa[i]])}</dd>` +
+        `<dt>Position</dt><dd>${esc(M.posName[M.p.pos[i]])}</dd><dt>Betrag</dt><dd>${esc(euro(M.p.b[i]))}</dd>` +
+        quelleHtml(M.p.q[i], M.p.s[i]) + `<dt>Methode</dt><dd>${esc(D.methoden[M.p.m[i]] || M.p.m[i])}</dd></dl>`;
+      if (b.daten.zuord) h += `<div class="hinweis-box">Zuordnung zum Vergleichsprodukt: ${esc(b.daten.zuord.regel || "")} · ${esc(b.daten.zuord.quelle)} · ${b.daten.zuord.ok ? "bestätigt" : "noch nicht bestätigt"}</div>`;
+    } else if (b.art === "planist") {
+      const d = b.daten;
+      h += `<p><b>${esc(name(d.k))} ${d.j}</b>: Ist − Plan = <b>${esc(plus(d.i.v - d.p.v, euro))}</b> ${esc(bezugTitel(d.i.bez))}</p>`;
+      [["Plan", d.p], ["Ist", d.i]].forEach(([t, r]) => {
+        h += `<h3>${t}: ${esc(euro(r.v))}</h3><dl><dt>Wertart</dt><dd>${esc(WERTART_LANG[M.w.wa[r.zeile]])}</dd>` + finanzBeleg(r.zeile) + statHtml(r.nenner) + `</dl>`;
+      });
+    } else if (b.art === "struktur") {
+      const r = b.daten;
+      h += `<dl><dt>Kommune</dt><dd>${esc(name(r.k))}</dd><dt>Jahr</dt><dd>${r.j}</dd><dt>Wert</dt><dd>${esc(zahl(r.v))}</dd>` +
+        statHtml(r.zaehler) + statHtml(r.nenner) + `</dl>`;
+    }
+    h += `<p class="hinweis">Alle Werte ${esc(D.meta.kennzeichnung)}.</p>`;
+    $("#beleg-inhalt").innerHTML = h;
+    $("#beleg").hidden = false;
+  }
+
+  /* ---------- Bausteine ---------- */
+  function kachel(titel, wertHtml, unter, klasse) {
+    return `<div class="kachel ${klasse || ""}"><div class="titel">${titel}</div><div class="wert">${wertHtml}</div><div class="klein">${unter || ""}</div></div>`;
+  }
+  function tabellenKnopf(id) {
+    return `<button type="button" class="knopf-klein" data-tabelle="${id}">${S.tabellen.has(id) ? "Diagramm" : "Tabelle"}</button>`;
+  }
+  function luecken(eintraege) {
+    const l = eintraege.filter((e) => e.r.v === null);
+    if (!l.length) return "";
+    return `<p class="hinweis">Ohne Wert (Lücke, nicht geschätzt): ${l.map((e) => esc(name(e.k)) + " (" + esc(e.r.grund) + ")").join(", ")}</p>`;
+  }
+  function hinweisePb(pb, ids) {
+    const h = D.hinweise.filter((x) => x.pb_code === pb && ids.indexOf(x.kommune_id) >= 0);
+    if (!h.length) return "";
+    return `<div class="hinweis-box"><b>Eingeschränkt vergleichbar</b> (nur gekennzeichnet, nicht umgerechnet; R5/R6): ` +
+      h.map((x) => esc(name(x.kommune_id)) + ": " + esc(x.grund) + (x.einheiten ? " (" + esc(x.einheiten) + ")" : "")).join(" · ") + `</div>`;
+  }
+  function kontextZeile(pos, pb, bez) {
+    const se = M.sondereffekt[String(S.jahr)];
+    return `${esc(M.posName[pos || S.knoten])} · ${esc(pbLabel(pb === undefined ? S.pb : pb))} · ${esc(WERTART[S.wertart])} ${S.jahr} · ` +
+      `${esc(WERTBASIS[wb()])} · ${esc(bezugTitel(bez || S.bezug))}` + (se ? ` · <span class="marke warn" title="Sondereffekt laut Stammdaten">Sondereffekt ${S.jahr}: ${esc(se)}</span>` : "");
+  }
+
+  /* Ranking + Zeitreihe für beliebigen PB/Knoten (Überblick und PB-Detail nutzen dasselbe). */
+  function rankingKarte(id, pb, pos, bez) {
+    const ids = [FOKUS].concat(gruppeIds());
+    const eintraege = ids.map((k) => ({ k: k, r: kz(k, S.jahr, pb, pos, undefined, undefined, bez) }));
+    const vk = vergleichKommune();
+    const lage = M.lage(gruppeIds().map((k) => eintraege.find((e) => e.k === k).r.v), mass());
+    let inhalt;
+    if (S.tabellen.has(id)) {
+      const sort = eintraege.slice().sort((a, b) => (b.r.v === null ? -Infinity : b.r.v) - (a.r.v === null ? -Infinity : a.r.v));
+      inhalt = `<div class="tabelle-scroll"><table><tr><th>Rang</th><th>Kommune</th><th>Kennzahl</th><th>Betrag</th><th>Abw. zum ${lageName()}</th></tr>` +
+        sort.map((e, i) => `<tr class="${e.k === FOKUS ? "fokus" : ""}"><td>${e.r.v === null ? "–" : i + 1}</td><td class="text">${esc(name(e.k))}</td>` +
+          `<td>${wertZelle(e.r)}</td><td>${e.r.b === undefined ? "–" : esc(euro(e.r.b))}</td><td>${plus(abw(e.r.v, lage.v), euro)}</td></tr>`).join("") +
+        `<tr><td></td><td class="text">${lageName()} Gruppe (n = ${lage.n})</td><td>${euro(lage.v)}</td><td></td><td></td></tr></table></div>`;
+    } else inhalt = `<div class="diagramm" id="d-${id}"></div>`;
+    const html = `<div class="karte"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start">` +
+      `<div><h2>Ranking</h2><p class="klein">${kontextZeile(pos, pb, bez)} · höher = haushaltsgünstiger</p></div>${tabellenKnopf(id)}</div>` +
+      `<div class="legende"><span><i style="background:var(--fokus)"></i>${esc(name(FOKUS))}</span>` +
+      (vk ? `<span><i style="background:var(--vergleich)"></i>${esc(name(vk))}</span>` : "") +
+      `<span><i style="background:var(--andere)"></i>Vergleichsgruppe</span><span><i class="strich"></i>${lageName()} Gruppe (n = ${lage.n})</span></div>` +
+      inhalt + luecken(eintraege) + `</div>`;
+    return { html: html, nachher: () => {
+      const z = $("#d-" + id);
+      if (!z) return;
+      const breite = Math.max(320, Math.min(760, z.clientWidth || 640));
+      z.appendChild(Diagramme.ranking(eintraege.map((e) => ({ id: e.k, name: name(e.k), v: e.r.v, r: e.r,
+        ki: e.r.zeile !== undefined && M.w.ki[e.r.zeile], vorl: e.r.vorl, rolle: e.k === FOKUS ? "fokus" : e.k === vk ? "vergleich" : "andere" })),
+      { breite: breite, format: euro, linie: { v: lage.v, name: lageName() }, titel: "Ranking",
+        onHover: (d, e) => tip(`<b>${esc(d.name)}</b><br>${esc(euro(d.v))} ${esc(bezugTitel(bez || S.bezug))}` +
+          (d.r.vorl ? "<br><i>vorläufiges Ist (kein Jahresabschluss)</i>" : "") +
+          (d.r.b !== undefined ? `<br>Betrag ${esc(euro(d.r.b))}` : "") + (d.r.nenner && d.r.nenner.v !== 1 ? `<br>Bezugsgröße ${esc(zahl(d.r.nenner.v))}` : "") +
+          (d.r.zeile !== undefined && M.w.pr[d.r.zeile] ? `<br>Prüfregeln: ${esc(prText(d.r.zeile))}` : "") + `<br><i>Klick: Beleg</i>`, e),
+        onLeave: tipWeg, onKlick: (d) => belegZeigen({ art: "kennzahl", daten: d.r }) }));
+    } };
+  }
+
+  function zeitreiheKarte(id, pb, pos, bez) {
+    const vk = vergleichKommune();
+    const reihe = (k) => M.jahre.map((j) => { const r = kz(k, j, pb, pos, undefined, undefined, bez); return { j: j, v: r.v, vorl: r.vorl }; });
+    // Lage je Jahr nur, wenn mind. die Hälfte der Gruppe einen Wert hat – sonst springt die Linie mit der Auswahl
+    // (z. B. Ist 2025 mit 2 Jahresabschlüssen). Lücke = Lücke; n steht im Tooltip und in der Tabelle.
+    const nMin = minN();
+    const lageReihe = M.jahre.map((j) => { const l = M.lage(gruppeIds().map((k) => kz(k, j, pb, pos, undefined, undefined, bez).v), mass());
+      return { j: j, v: l.n >= nMin ? l.v : null, n: l.n, zuWenig: l.n > 0 && l.n < nMin }; });
+    const zuWenig = lageReihe.filter((p) => p.zuWenig).map((p) => p.j);
+    const reihen = [{ name: name(FOKUS), rolle: "fokus", punkte: reihe(FOKUS) },
+      { name: lageName() + " Gruppe", rolle: "median", punkte: lageReihe }];
+    if (vk) reihen.push({ name: name(vk), rolle: "vergleich", punkte: reihe(vk) });
+    let inhalt;
+    if (S.tabellen.has(id)) {
+      inhalt = `<div class="tabelle-scroll"><table><tr><th>Reihe</th>${M.jahre.map((j) => `<th>${j}</th>`).join("")}</tr>` +
+        reihen.map((r) => `<tr><td class="text">${esc(r.name)}</td>${r.punkte.map((p) => `<td>${euro(p.v)}</td>`).join("")}</tr>`).join("") +
+        `<tr><td class="text">n (Werte in der Gruppe)</td>${lageReihe.map((p) => `<td>${p.n}</td>`).join("")}</tr></table></div>`;
+    } else inhalt = `<div class="diagramm" id="d-${id}"></div>`;
+    const html = `<div class="karte"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start">` +
+      `<div><h2>Zeitreihe</h2><p class="klein">${esc(M.posName[pos || S.knoten])} · ${esc(pbLabel(pb))} · ${esc(WERTART[S.wertart])}${S.wertart === "IST" ? " (offener Punkt = vorläufiges Ist)" : ""} · ${esc(bezugTitel(bez || S.bezug))}</p></div>${tabellenKnopf(id)}</div>` +
+      `<div class="legende"><span><i style="background:var(--fokus)"></i>${esc(name(FOKUS))}</span><span><i class="strich"></i>${lageName()} Gruppe</span>` +
+      (vk ? `<span><i style="background:var(--vergleich)"></i>${esc(name(vk))}</span>` : "") + `</div>` + inhalt +
+      `<p class="hinweis">Lücken unterbrechen die Linie. ${S.bezug !== "ABS" ? "Ohne Bezugsgröße des Jahres (z. B. EW 2026) kein Wert. " : ""}` +
+      (zuWenig.length ? `${lageName()} nur, wenn mind. ${nMin} der ${gruppeIds().length} Vergleichskommunen einen Wert haben – nicht gezeigt für ${zuWenig.join(", ")}.` : "") + `</p></div>`;
+    return { html: html, nachher: () => {
+      const z = $("#d-" + id);
+      if (!z) return;
+      z.appendChild(Diagramme.zeitreihe(M.jahre, reihen, { breite: Math.max(320, Math.min(760, z.clientWidth || 640)),
+        format: euro, titel: "Zeitreihe",
+        onHover: (j, e) => tip(`<b>${j}</b><br>` + reihen.map((r) => { const p = r.punkte.find((q) => q.j === j);
+          return esc(r.name) + ": " + esc(euro(p ? p.v : null)) + (p && p.vorl ? " (vorl.)" : "") +
+            (p && p.n !== undefined ? ` (n = ${p.n}${p.zuWenig ? ", zu wenige Werte" : ""})` : ""); }).join("<br>"), e),
+        onLeave: tipWeg, onKlick: (j) => { S.jahr = j; zeichnen(); } }));
+    } };
+  }
+
+  /* ---------- Seite: Auf einen Blick ---------- */
+  /* Ganze Euro für Sätze und Listen im Einstieg (ruhiger zu lesen); Tabellen behalten ihre Genauigkeit. */
+  function eur0(v) { return v === null || v === undefined || !isFinite(v) ? "–" : zahl(Math.round(v), "€"); }
+  function springe(o) {
+    Object.assign(S, o);
+    if (o.kennzahl && !o.knoten) S.knoten = hk().position;
+    zeichnen(); window.scrollTo(0, 0);
+  }
+  function sprungAttr(o) { return `data-sprung='${esc(JSON.stringify(o))}' tabindex="0" role="link"`; }
+  function richtung(a) {
+    if (a === null) return '<span class="ampel neutral">kein Vergleich</span>';
+    return a >= 0 ? '<span class="ampel gut">▲ günstiger als Median</span>' : '<span class="ampel schlecht">▼ ungünstiger als Median</span>';
+  }
+  /* Abweichungen der Fokuskommune vom Median (je EW) für eine Liste von (pb, pos)-Paaren. */
+  function abweichungen(paare, basis) {
+    return paare.map(([pb, pos]) => {
+      const f = kz(FOKUS, S.jahr, pb, pos, undefined, basis, "EW");
+      const l = M.lage(gruppeIds().map((k) => kz(k, S.jahr, pb, pos, undefined, basis, "EW").v), "median");
+      return { pb: pb, pos: pos, f: f, l: l, a: f.v === null || l.v === null || l.n < 3 ? null : f.v - l.v };
+    }).filter((x) => x.a !== null);
+  }
+  function auffaelligListe(eintraege, titelFn, sprungFn) {
+    const maxAbs = Math.max.apply(null, eintraege.map((x) => Math.abs(x.a)).concat([1]));
+    return `<ul class="liste-auffaellig">` + eintraege.map((x) =>
+      `<li ${sprungAttr(sprungFn(x))} title="Klick: Details">` +
+      `<div><b>${esc(titelFn(x))}</b>${hinweisMarke(x.pb)}<p class="klein">${esc(name(FOKUS))} ${eur0(x.f.v)} · Median ${eur0(x.l.v)} je EW${x.f.vorl ? " · vorl." : ""}</p></div>` +
+      `<div>${Diagramme.abweichungsbalken(x.a, maxAbs)}</div>` +
+      `<div><b>${plus(Math.round(x.a), eur0)}</b> je EW ${x.a >= 0 ? "günstiger" : "ungünstiger"}</div></li>`).join("") + `</ul>`;
+  }
+  function hinweisMarke(pb) {
+    if (!pb || pb === "00") return "";
+    const h = D.hinweise.filter((x) => x.pb_code === pb && (x.kommune_id === FOKUS || S.gruppe.has(x.kommune_id)));
+    if (!h.length) return "";
+    const t = esc("Eingeschränkt vergleichbar: " + h.map((x) => name(x.kommune_id) + ": " + x.grund).join(" · "));
+    // Betrifft es die Fokuskommune selbst: deutlich; sonst nur kleines Zeichen (nicht erschlagen)
+    return h.some((x) => x.kommune_id === FOKUS) ? ` <span class="marke warn" title="${t}">eingeschränkt vergleichbar</span>`
+      : ` <span class="marke warn" title="${t}">△</span>`;
+  }
+  function strukturProfil() {
+    const felder = [
+      ["Einwohner", (k) => M.bezug("EW", k, S.jahr), zahl],
+      ["Einwohner je km²", (k) => { const e = M.bezug("EW", k, S.jahr), f = M.bezug("KM2", k, S.jahr); return e && f ? { v: e.v / f.v } : null; }, (v) => nf0.format(v)],
+      ["Anteil unter 18", (k) => { const e = M.bezug("EW", k, S.jahr), u = M.bezug("U18", k, S.jahr); return e && u ? { v: (u.v / e.v) * 100 } : null; }, (v) => nf1.format(v) + " %"],
+      ["Anteil ab 65", (k) => { const e = M.bezug("EW", k, S.jahr), u = M.bezug("AB65", k, S.jahr); return e && u ? { v: (u.v / e.v) * 100 } : null; }, (v) => nf1.format(v) + " %"],
+      ["Schüler*innen", (k) => M.bezug("SCHUELER", k, S.jahr), zahl],
+      ["Kita-Kinder", (k) => M.bezug("KITA", k, S.jahr), zahl],
+      ["Arbeitsplätze je 1.000 EW", (k) => { const r = M.struktur(k, S.jahr, "SVB", "EW_TSD"); return r.v === null ? null : r; }, (v) => nf0.format(v)],
+      ["Hebesatz GewSt", (k) => M.bezug("HEBESATZ_GEWST", k, S.jahr), (v) => nf0.format(v) + " %"],
+    ];
+    return `<div class="struktur">` + felder.map(([t, fn, fmt]) => {
+      const f = fn(FOKUS), l = M.lage(gruppeIds().map((k) => { const x = fn(k); return x ? x.v : null; }), "median");
+      return `<div><div class="klein">${t}</div><div class="wert">${f ? fmt(f.v) : "–"}</div><div class="klein">Median ${l.v === null ? "–" : fmt(l.v)}</div></div>`;
+    }).join("") + `</div>`;
+  }
+  function seiteBlick() {
+    const ids = [FOKUS].concat(gruppeIds());
+    const ist = S.wertart === "IST";
+    const jaN = D.kommunen.filter((k) => M.betragStrikt(k.id, S.jahr, "00", "S_ORD_ERGEBNIS", "IST", "ERGEBNIS")).length;
+    const voN = ist ? D.kommunen.filter((k) => !M.betragStrikt(k.id, S.jahr, "00", "S_ORD_ERGEBNIS", "IST", "ERGEBNIS") &&
+      M.betragStrikt(k.id, S.jahr, "00", "S_ORD_ERGEBNIS", "VORL_IST", "ERGEBNIS")).length : 0;
+    let html = `<p class="blick-kopf"><b>${esc(name(FOKUS))}</b> im Vergleich mit ${gruppeIds().length} Kommunen im Kreis Coesfeld · ` +
+      `<b>${esc(WERTART[S.wertart])} ${S.jahr}</b> · Euro je Einwohner · Maßstab: Median der anderen</p>`;
+    // 1) Kernaussagen zu den zwei Hauptkennzahlen
+    const nachher = [];
+    html += `<div class="kern">`;
+    K.haupt.forEach((h) => {
+      const eintr = ids.map((k) => ({ k: k, r: kz(k, S.jahr, "00", h.position, undefined, h.wertbasis, "EW") }));
+      const f = eintr[0].r, l = M.lage(eintr.slice(1).map((e) => e.r.v), "median");
+      const rg = M.rang(eintr.map((e) => ({ id: e.k, v: e.r.v })), FOKUS);
+      const a = f.v === null || l.v === null ? null : f.v - l.v;
+      const satz = f.v === null ? `Für ${S.jahr} liegt für ${esc(name(FOKUS))} kein Wert vor (${esc(f.grund || "")}).`
+        : `${esc(name(FOKUS))} liegt <b>${eur0(Math.abs(a))} je EW ${a >= 0 ? "über" : "unter"}</b> dem Median von ${eur0(l.v)}` +
+          (rg ? ` und auf <b>Rang ${rg.rang} von ${rg.von}</b> (1 = haushaltsgünstigste)` : "") + ".";
+      html += `<div class="kern-karte"><div class="klein">${esc(h.titel)}</div>` +
+        `<div class="gross">${wertZelle(f)}</div><div>${richtung(a)}</div><p class="satz">${satz}</p>` +
+        `<div class="diagramm" id="d-strip-${h.id}"></div>` +
+        `<span class="weiter" ${sprungAttr({ seite: "ueberblick", kennzahl: h.id, pb: "00", bezug: "EW" })}>Ranking und Verlauf ›</span> · ` +
+        `<span class="weiter" ${sprungAttr({ seite: "baum", kennzahl: h.id, pb: "00", bezug: "EW" })}>Ursachen ›</span></div>`;
+      nachher.push(() => {
+        const z = $("#d-strip-" + h.id);
+        if (!z) return;
+        z.appendChild(Diagramme.punktleiste(eintr.map((e) => ({ id: e.k, name: name(e.k), v: e.r.v, r: e.r, rolle: e.k === FOKUS ? "fokus" : "andere" })),
+          { breite: Math.max(300, Math.min(560, z.clientWidth || 480)), format: euro, linie: { v: l.v, name: "Median" },
+            onHover: (d, ev) => tip(`<b>${esc(d.name)}</b><br>${esc(euro(d.v))} je EW${d.r.vorl ? " (vorl.)" : ""}<br><i>Klick: Beleg</i>`, ev),
+            onLeave: tipWeg, onKlick: (d) => belegZeigen({ art: "kennzahl", daten: d.r }) }));
+      });
+    });
+    html += `</div>`;
+    html += entwicklungKarte(ids);
+    // 2) Auffällige Produktbereiche (Ordentliches Ergebnis je EW)
+    const pbs = D.pb.map((p) => p.code).filter((c) => c !== "00");
+    const pbAbw = abweichungen(pbs.map((pb) => [pb, "S_ORD_ERGEBNIS"]), "ERGEBNIS").sort((x, y) => x.a - y.a);
+    const schlecht = pbAbw.filter((x) => x.a < 0).slice(0, 3), gut = pbAbw.filter((x) => x.a > 0).slice(-3).reverse();
+    const pbSprung = (x) => ({ seite: "pb", pb: x.pb, kennzahl: "HK1", knoten: "S_ORD_ERGEBNIS", bezug: "EW" });
+    html += `<div class="raster"><div class="karte"><h2>Wo liegt ${esc(name(FOKUS))} ungünstiger?</h2>` +
+      `<p class="klein">Produktbereiche mit der größten Abweichung vom Median, Ordentliches Ergebnis je EW</p>` +
+      (schlecht.length ? auffaelligListe(schlecht, (x) => pbLabel(x.pb), pbSprung) : "<p class='hinweis'>keine</p>") + `</div>` +
+      `<div class="karte"><h2>Wo liegt ${esc(name(FOKUS))} günstiger?</h2><p class="klein">ebenso, größte positive Abweichung</p>` +
+      (gut.length ? auffaelligListe(gut, (x) => pbLabel(x.pb), pbSprung) : "<p class='hinweis'>keine</p>") + `</div></div>`;
+    // 3) Werttreiber Gesamthaushalt (Arten)
+    const blaetter = [];
+    (function lauf(n) { if (!n.k.length) blaetter.push(n.p); n.k.forEach(lauf); })(K.haupt[0].baum);
+    const art = abweichungen(blaetter.map((p) => ["00", p]), "ERGEBNIS").sort((x, y) => Math.abs(y.a) - Math.abs(x.a)).slice(0, 5);
+    html += `<div class="karte" style="margin-top:14px"><h2>Was treibt das Ergebnis?</h2>` +
+      `<p class="klein">Ertrags- und Aufwandsarten des Gesamthaushalts mit der größten Abweichung vom Median, je EW. Aufwand ist negativ: weniger Aufwand = günstiger.</p>` +
+      (art.length ? auffaelligListe(art, (x) => M.posName[x.pos], () => ({ seite: "baum", kennzahl: "HK1", pb: "00", bezug: "EW" })) : "<p class='hinweis'>keine Werte</p>") + `</div>`;
+    // 4) Strukturprofil
+    html += `<div class="karte"><h2>Strukturdaten ${S.jahr}</h2><p class="klein">Zum Einordnen der Unterschiede (IT.NRW; Median der anderen Kommunen darunter)</p>${strukturProfil()}</div>`;
+    html += `<p class="hinweis">Aussagen werden nach festen Regeln aus den Daten erzeugt (keine KI). Blau = günstiger für den Haushalt, Rot = ungünstiger – keine Aussage über die Qualität der Leistungen. ` +
+      (ist ? `Ist ${S.jahr}: Jahresabschluss bei ${jaN} von ${D.kommunen.length} Kommunen, vorläufiges Ist bei ${voN} (gekennzeichnet „vorl.“). ` : "") +
+      `Jede Zahl anklicken = Beleg mit Quelle und Seite. Alle Werte ${esc(D.meta.kennzeichnung)}.</p>`;
+    return { html: html, nachher: () => nachher.forEach((f) => f()) };
+  }
+
+  /* Entwicklung: Rang und Lage zum Median je Jahr für beide Hauptkennzahlen (schneller Blick auf den Trend). */
+  function entwicklungKarte(ids) {
+    const nMin = minN();
+    const hatRang = (j, h) => kz(FOKUS, j, "00", h.position, undefined, h.wertbasis, "EW").v !== null &&
+      M.lage(gruppeIds().map((k) => kz(k, j, "00", h.position, undefined, h.wertbasis, "EW").v), "median").n >= nMin;
+    const jahre = M.jahre.filter((j) => K.haupt.some((h) => hatRang(j, h)));
+    if (jahre.length < 2) return "";
+    let html = `<div class="karte"><h2>Entwicklung ${jahre[0]}–${jahre[jahre.length - 1]}</h2>` +
+      `<p class="klein">Rang von ${esc(name(FOKUS))} je Jahr (1 = haushaltsgünstigste) · ${esc(WERTART[S.wertart])} · je EW · Farbe: über (blau) oder unter (rot) dem Median der anderen. Jahr anklicken = dieses Jahr ansehen.</p>` +
+      `<div class="tabelle-scroll"><table class="entwicklung"><tr><th>Kennzahl</th>${jahre.map((j) => `<th${j === S.jahr ? ' class="aktiv"' : ""}>${j}</th>`).join("")}</tr>`;
+    const saetze = [];
+    K.haupt.forEach((h) => {
+      const raenge = [];
+      html += `<tr><td class="text">${esc(h.titel)}</td>` + jahre.map((j) => {
+        const e = ids.map((k) => ({ k: k, r: kz(k, j, "00", h.position, undefined, h.wertbasis, "EW") }));
+        const f = e[0].r, l = M.lage(e.slice(1).map((x) => x.r.v), "median");
+        if (f.v === null || l.n < nMin) return `<td class="leer" title="${esc(f.v === null ? f.grund || "kein Wert" : "zu wenige Vergleichswerte (n = " + l.n + ")")}">–</td>`;
+        const rg = M.rang(e.map((x) => ({ id: x.k, v: x.r.v })), FOKUS);
+        raenge.push({ j: j, rang: rg.rang, von: rg.von });
+        const a = f.v - l.v, farbe = a >= 0 ? "var(--gut)" : "var(--schlecht)";
+        return `<td ${sprungAttr({ jahr: j })} style="background:color-mix(in srgb, ${farbe} 28%, var(--mitte));cursor:pointer" ` +
+          `title="${esc(name(FOKUS))} ${esc(eur0(f.v))} · Median ${esc(eur0(l.v))} je EW (n = ${l.n})${f.vorl ? " · vorl." : ""}">` +
+          `<b>${rg.rang}</b><span class="klein">/${rg.von}</span>${f.vorl ? '<span class="klein"> vorl.</span>' : ""}</td>`;
+      }).join("") + `</tr>`;
+      if (raenge.length >= 2) {
+        const a = raenge[0], b = raenge[raenge.length - 1];
+        const t = b.rang < a.rang ? "verbessert" : b.rang > a.rang ? "verschlechtert" : "gehalten";
+        saetze.push(`${esc(h.titel)}: Rang ${a.rang} (${a.j}) → Rang ${b.rang} (${b.j}), ${t}.`);
+      }
+    });
+    html += `</table></div>` + (saetze.length ? `<p class="satz">${saetze.join(" ")}</p>` : "") +
+      `<p class="hinweis">Rang nur, wenn mind. ${nMin} Vergleichskommunen einen Wert haben. Ränge verschiedener Jahre können sich auch durch fehlende Werte anderer Kommunen verschieben (n je Jahr im Tooltip).</p></div>`;
+    return html;
+  }
+
+  /* Plan-Ist-Vergleich: Ist (Jahresabschluss, sonst vorl. Ist) minus Plan desselben Jahres. Keine gemischte Zeitreihe:
+     jede Zelle stellt bewusst zwei Wertarten eines Jahres gegenüber und ist so beschriftet. */
+  function planIstKarte(pb, pos, bez) {
+    const ids = [FOKUS].concat(gruppeIds());
+    const jahre = M.jahre.filter((j) => ids.some((k) => kz(k, j, pb, pos, "PLAN", undefined, bez).v !== null && kz(k, j, pb, pos, "IST", undefined, bez).v !== null));
+    if (!jahre.length) return "";
+    const zelle = (k, j) => {
+      const p = kz(k, j, pb, pos, "PLAN", undefined, bez), i = kz(k, j, pb, pos, "IST", undefined, bez);
+      if (p.v === null || i.v === null) return { v: null };
+      return { v: i.v - p.v, p: p, i: i, proz: p.v ? ((i.v - p.v) / Math.abs(p.v)) * 100 : null };
+    };
+    let html = `<div class="karte"><h2>Plan-Ist-Vergleich</h2>` +
+      `<p class="klein">${esc(M.posName[pos])} · ${esc(pbLabel(pb))} · Ist minus Plan desselben Jahres · ${esc(bezugTitel(bez))} · positiv = besser abgeschlossen als geplant</p>` +
+      `<div class="tabelle-scroll"><table><tr><th>Kommune</th>${jahre.map((j) => `<th${j === S.jahr ? ' class="aktiv"' : ""}>${j}</th>`).join("")}</tr>`;
+    ids.forEach((k) => {
+      html += `<tr class="${k === FOKUS ? "fokus" : ""}"><td class="text">${esc(name(k))}</td>` + jahre.map((j) => {
+        const z = zelle(k, j);
+        if (z.v === null) return `<td class="leer">–</td>`;
+        const id = beleg("planist", { k: k, j: j, p: z.p, i: z.i });
+        return `<td><span class="beleg-link" tabindex="0" data-beleg="${id}" title="Plan ${esc(euro(z.p.v))} · Ist ${esc(euro(z.i.v))}${z.i.vorl ? " (vorl.)" : ""} · ${esc(prozent(z.proz))}">${plus(z.v, euro)}</span>${z.i.vorl ? vorlMarke(z.i) : ""}</td>`;
+      }).join("") + `</tr>`;
+    });
+    html += `<tr><td class="text"><i>${lageName()} Gruppe</i></td>${jahre.map((j) => { const l = M.lage(gruppeIds().map((k) => zelle(k, j).v), mass());
+      return `<td title="n = ${l.n}">${l.n >= minN() ? plus(l.v, euro) : "–"}</td>`; }).join("")}</tr></table></div>` +
+      `<p class="hinweis">Zeigt, wie treffsicher geplant wurde (Haushaltsdisziplin, Vorsichtsprinzip bei Erträgen). Plan = Ansatz laut Haushaltsplan des Jahres (Spalte im Beleg); ` +
+      `Ist = Jahresabschluss, sonst vorläufiges Ist (gekennzeichnet). Zahl anklicken = beide Belege. Werte ${esc(D.meta.kennzeichnung)}.</p></div>`;
+    return html;
+  }
+
+  /* ---------- Seite: Überblick ---------- */
+  function seiteUeberblick() {
+    const h = hk();
+    const f = kz(FOKUS);
+    const v = vergleichsWert((k) => kz(k));
+    const r = M.rang([FOKUS].concat(gruppeIds()).map((k) => ({ id: k, v: kz(k).v })), FOKUS);
+    const lageId = v.werte ? beleg("lage", { titel: v.name + " – " + kontextZeile().replace(/<[^>]+>/g, ""), werte: v.werte, n: v.n }) : null;
+    const vHtml = v.werte ? `<span class="beleg-link" tabindex="0" data-beleg="${lageId}">${euro(v.v)}</span>` : wertZelle(v.r);
+    const a = abw(f.v, v.v);
+    let html = `<div class="karte"><h2>${esc(S.knoten === h.position ? h.titel.replace(" je EW", "") : M.posName[S.knoten])} ${esc(bezugTitel(S.bezug))}</h2>` +
+      `<p class="klein">${esc(h.aussage)}</p><p class="klein">${kontextZeile()}</p></div>`;
+    html += `<div class="kacheln">` +
+      kachel(esc(name(FOKUS)), wertZelle(f), f.b !== undefined ? "Betrag " + esc(euro(f.b)) : esc(f.grund || ""), "fokus") +
+      kachel("Rang", r ? `${r.rang} <span class="klein">von ${r.von}</span>` : "–", "höchster Wert = Rang 1") +
+      kachel(esc(v.name), vHtml, v.werte ? "Klick: Einzelwerte" : "", "vergleich") +
+      kachel("Abweichung " + esc(name(FOKUS)), plus(a, euro), prozent(abwProz(f.v, v.v)) + (a === null ? "" : a >= 0 ? " · günstiger" : " · ungünstiger")) +
+      `</div>`;
+    const rk = rankingKarte("ue-rank", S.pb, S.knoten), zr = zeitreiheKarte("ue-zeit", S.pb, S.knoten);
+    html += `<div class="raster">${rk.html}${zr.html}</div>` + hinweisePb(S.pb, [FOKUS].concat(gruppeIds())) +
+      planIstKarte(S.pb, S.knoten, S.bezug);
+    html += `<p class="hinweis">Nächster Schritt im Analysepfad: <a href="#" data-seite-wechsel="baum">Werttreiberbaum</a> (warum weicht ${esc(name(FOKUS))} ab?) oder <a href="#" data-seite-wechsel="pb">Produktbereiche</a>.</p>`;
+    return { html: html, nachher: () => { rk.nachher(); zr.nachher(); } };
+  }
+
+  /* ---------- Seite: Werttreiberbaum ---------- */
+  function seiteBaum() {
+    const h = hk(), vk = vergleichKommune();
+    const zeilen = [];
+    (function lauf(n, tiefe) { zeilen.push({ pos: n.p, tiefe: tiefe }); n.k.forEach((c) => lauf(c, tiefe + 1)); })(h.baum, 0);
+    zeilen.forEach((z) => {
+      z.f = kz(FOKUS, S.jahr, S.pb, z.pos);
+      z.v = vergleichsWert((k) => kz(k, S.jahr, S.pb, z.pos));
+      z.a = abw(z.f.v, z.v.v);
+    });
+    const maxAbs = Math.max.apply(null, zeilen.filter((z) => z.tiefe > 0 && z.a !== null).map((z) => Math.abs(z.a)).concat([0]));
+    const vName = vk ? name(vk) : lageName() + " Gruppe";
+    let html = `<div class="karte"><h2>Werttreiberbaum: ${esc(h.titel.replace(" je EW", ""))} ${esc(bezugTitel(S.bezug))}</h2>` +
+      `<p class="klein">${esc(name(FOKUS))} gegen ${esc(vName)} · ${esc(pbLabel(S.pb))} · ${esc(WERTART[S.wertart])} ${S.jahr} · ${esc(WERTBASIS[wb()])}</p>` +
+      `<p class="hinweis">Vorzeichen wie im NKF: Erträge/Einzahlungen +, Aufwendungen/Auszahlungen −. Abweichung = ${esc(name(FOKUS))} − Vergleich; ` +
+      `blau = haushaltsgünstiger, rot = ungünstiger (keine Aussage über Leistungsqualität). Bei „${lageName()}“ wird jede Zeile einzeln über die Gruppe gerechnet, ` +
+      `darum addieren sich die ${lageName()}-Zeilen nicht. Positionsname anklicken = Ranking dieser Position.</p>` +
+      `<div class="tabelle-scroll"><table><tr><th>Position</th><th>${esc(name(FOKUS))}</th><th>${esc(vName)}</th><th>Abweichung</th><th>in %</th><th class="balken-zelle">ungünstiger · günstiger</th></tr>`;
+    zeilen.forEach((z) => {
+      const vZelle = z.v.werte
+        ? (z.v.v === null ? '<span class="luecke">–</span>' : `<span class="beleg-link" tabindex="0" data-beleg="${beleg("lage", { titel: vName + " – " + M.posName[z.pos], werte: z.v.werte, n: z.v.n })}">${euro(z.v.v)}</span>`)
+        : wertZelle(z.v.r);
+      html += `<tr class="ebene-${Math.min(z.tiefe, 3)}"><td><span class="knoten-link" data-knoten="${z.pos}">${esc(M.posName[z.pos])}</span></td>` +
+        `<td>${wertZelle(z.f)}</td><td>${vZelle}</td><td>${plus(z.a, euro)}</td><td>${prozent(abwProz(z.f.v, z.v.v))}</td>` +
+        `<td class="balken-zelle">${z.tiefe > 0 ? Diagramme.abweichungsbalken(z.a, maxAbs) : ""}</td></tr>`;
+    });
+    html += `</table></div></div>`;
+    // Alle Kommunen auf den oberen Ebenen
+    const spalten = zeilen.filter((z) => z.tiefe <= 2);
+    const ids = [FOKUS].concat(gruppeIds());
+    html += `<div class="karte"><h2>Alle Kommunen der Auswahl</h2><p class="klein">${esc(pbLabel(S.pb))} · ${esc(WERTART[S.wertart])} ${S.jahr} · ${esc(bezugTitel(S.bezug))}</p>` +
+      `<div class="tabelle-scroll"><table><tr><th>Kommune</th>${spalten.map((z) => `<th title="${esc(M.posName[z.pos])}">${esc(kurz(M.posName[z.pos]))}</th>`).join("")}</tr>` +
+      ids.map((k) => `<tr class="${k === FOKUS ? "fokus" : ""}"><td class="text">${esc(name(k))}</td>${spalten.map((z) => `<td>${wertZelle(kz(k, S.jahr, S.pb, z.pos))}</td>`).join("")}</tr>`).join("") +
+      `<tr><td class="text">${lageName()} Gruppe</td>${spalten.map((z) => `<td>${euro(M.lage(gruppeIds().map((k) => kz(k, S.jahr, S.pb, z.pos).v), mass()).v)}</td>`).join("")}</tr>` +
+      `</table></div></div>` + hinweisePb(S.pb, ids);
+    return { html: html };
+  }
+  function kurz(t) {
+    return t.replace("Ergebnis der laufenden Verwaltungstätigkeit", "Erg. lfd. Verw.").replace(" (Z. 18+21)", "")
+      .replace(" (Z. 10+17)", "").replace("Ordentliche ", "Ord. ").replace("Ordentliches ", "Ord. ")
+      .replace("Finanzmittelüberschuss/-fehlbetrag", "Finanzmittelsaldo").replace("Saldo aus laufender Verwaltungstätigkeit", "Saldo lfd. Verw.")
+      .replace("Saldo aus Investitionstätigkeit", "Saldo Invest.").replace("Einzahlungen aus Investitionstätigkeit", "Einz. Invest.")
+      .replace("Auszahlungen aus Investitionstätigkeit", "Ausz. Invest.").replace(/ \(Z\. [^)]*\)/, "");
+  }
+
+  /* ---------- Seite: Produktbereiche ---------- */
+  function seitePb() {
+    const ids = [FOKUS].concat(gruppeIds());
+    const bez = ["EW", "KM2", "ABS"].indexOf(S.bezug) >= 0 ? S.bezug : "EW";
+    const pbs = D.pb.map((p) => p.code).filter((c) => c !== "00");
+    const lagen = {}, maxAbw = {};
+    pbs.forEach((pb) => {
+      const werte = ids.map((k) => kz(k, S.jahr, pb, S.knoten, undefined, undefined, bez).v);
+      lagen[pb] = M.lage(gruppeIds().map((k) => kz(k, S.jahr, pb, S.knoten, undefined, undefined, bez).v), mass()).v;
+      maxAbw[pb] = Math.max.apply(null, werte.filter((x) => x !== null && lagen[pb] !== null).map((x) => Math.abs(x - lagen[pb])).concat([0]));
+    });
+    let html = `<div class="karte"><h2>Matrix Kommune × Produktbereich</h2><p class="klein">${esc(M.posName[S.knoten])} · ${esc(WERTART[S.wertart])} ${S.jahr} · ${esc(WERTBASIS[wb()])} · ${esc(bezugTitel(bez))}</p>` +
+      `<div class="legende"><span><i style="background:var(--gut)"></i>über ${lageName()} des PB (günstiger)</span><span><i style="background:var(--schlecht)"></i>unter ${lageName()} (ungünstiger)</span>` +
+      `<span><i style="background:var(--luecke);border:1px solid var(--linie)"></i>Lücke (–) bzw. PB nicht besetzt (n. b.)</span></div>` +
+      `<div class="tabelle-scroll"><table class="matrix"><tr><th>Kommune</th>${pbs.map((pb) => `<th class="pb-kopf ${pb === S.pb ? "aktiv" : ""}" data-pb="${pb}" title="${esc(pbLabel(pb))}">${esc(pbLabel(pb))}</th>`).join("")}</tr>`;
+    ids.forEach((k) => {
+      html += `<tr class="${k === FOKUS ? "fokus" : ""}"><td class="text" style="text-align:left">${esc(name(k))}</td>`;
+      pbs.forEach((pb) => {
+        const r = kz(k, S.jahr, pb, S.knoten, undefined, undefined, bez);
+        if (r.v === null) { html += `<td class="leer" title="${esc(r.grund)}">${r.grund === "PB nicht besetzt" ? "n. b." : "–"}</td>`; return; }
+        const d = lagen[pb] === null ? 0 : r.v - lagen[pb], t = maxAbw[pb] ? Math.abs(d) / maxAbw[pb] : 0;
+        const farbe = d >= 0 ? "var(--gut)" : "var(--schlecht)";
+        const id = beleg("kennzahl", r);
+        html += `<td data-beleg="${id}" tabindex="0" style="background:color-mix(in srgb, ${farbe} ${Math.round(t * 55)}%, var(--mitte))" ` +
+          `title="${esc(name(k))} · ${esc(pbLabel(pb))}: ${esc(euro(r.v))} (${lageName()} ${esc(euro(lagen[pb]))})">${esc(euro(r.v, true))}${r.zeile !== undefined && M.w.ki[r.zeile] ? "*" : ""}</td>`;
+      });
+      html += `</tr>`;
+    });
+    html += `<tr><td class="text"><i>${lageName()} Gruppe</i></td>${pbs.map((pb) => `<td>${esc(euro(lagen[pb], true))}</td>`).join("")}</tr></table></div>` +
+      `<p class="hinweis">Spaltenkopf anklicken = Detail des Produktbereichs; Zelle anklicken = Beleg. * = KI-Wert.</p></div>`;
+    let nachher = [];
+    if (S.pb === "00") {
+      html += `<div class="karte" id="pb-detail"><p>Für die Detailansicht einen Produktbereich wählen (Spaltenkopf oder Filter „Produktbereich“).</p></div>`;
+    } else {
+      const pb = S.pb;
+      const pas = passend(pb);
+      const pasHtml = pas.length ? `<p class="klein">Passende Bezugsgröße: ` + pas.map(([c, grund]) =>
+        `<button type="button" class="knopf-klein" ${sprungAttr({ bezug: c })} title="${esc(grund)}" ${S.bezug === c ? 'style="border-color:var(--fokus)"' : ""}>${esc(K.bezug[c].titel)}</button>`).join(" ") +
+        ` <button type="button" class="knopf-klein" ${sprungAttr({ bezug: "EW" })}>je Einwohner</button></p>` +
+        `<p class="hinweis">${esc(pas[0][1])}</p>` : "";
+      html += `<div id="pb-detail"><div class="karte"><h2>${esc(pbLabel(pb))}</h2>${pasHtml}${pbBesetzung(pb)}${hinweisePb(pb, ids)}</div>`;
+      const rk = rankingKarte("pb-rank", pb, S.knoten), zr = zeitreiheKarte("pb-zeit", pb, S.knoten);
+      html += `<div class="raster">${rk.html}${zr.html}</div>`;
+      nachher.push(rk.nachher, zr.nachher);
+      html += ergaenzendKarte(pb, ids) + vergleichsproduktKarte(pb, ids) + produktKarte(pb) + `</div>`;
+    }
+    return { html: html, nachher: () => nachher.forEach((f) => f()) };
+  }
+  function pbBesetzung(pb) {
+    const nb = D.nicht_besetzt.filter((r) => r[2] === pb && r[1] === S.jahr);
+    return nb.length ? `<p class="hinweis">Im Jahr ${S.jahr} nicht besetzt bei: ${nb.map((r) => esc(name(r[0]))).join(", ")}.</p>` : "";
+  }
+
+  function ergaenzendKarte(pb, ids) {
+    const liste = K.ergaenzend[pb];
+    let html = `<div class="karte"><h2>Ergänzende Kennzahlen</h2>`;
+    if (!liste) return html + `<p class="hinweis">Für diesen Produktbereich sind noch keine ergänzenden Kennzahlen mit Daten in der DB festgelegt (Research: Kennzahlenkatalog, Auswahl offen).</p></div>`;
+    const mit = liste.filter((e) => e.art !== "fehlt");
+    liste.filter((e) => e.art === "fehlt").forEach((e) => (html += `<div class="hinweis-box"><b>${esc(e.titel)}:</b> ${esc(e.hinweis)}</div>`));
+    if (!mit.length) return html + `</div>`;
+    const wert = (e, k) => {
+      if (e.art === "quote") return kz(k, S.jahr, pb, e.position, undefined, e.wertbasis, e.bezug);
+      const r = M.struktur(k, S.jahr, e.zaehler, e.nenner); r.k = k; r.j = S.jahr; return r;
+    };
+    const zelle = (e, r) => {
+      if (e.art === "quote") return wertZelle(r);
+      if (r.v === null) return `<span class="luecke" title="${esc(r.grund)}">–</span>`;
+      return `<span class="beleg-link" tabindex="0" data-beleg="${beleg("struktur", r)}">${zahl(r.v)}</span>`;
+    };
+    html += `<p class="klein">${esc(WERTART[S.wertart])} ${S.jahr} · Vorschläge, Auswahl durch Research offen</p>` +
+      `<div class="tabelle-scroll"><table><tr><th>Kommune</th>${mit.map((e) => `<th title="${esc(e.hinweis)}">${esc(e.titel)}</th>`).join("")}</tr>` +
+      ids.map((k) => `<tr class="${k === FOKUS ? "fokus" : ""}"><td class="text">${esc(name(k))}</td>${mit.map((e) => `<td>${zelle(e, wert(e, k))}</td>`).join("")}</tr>`).join("") +
+      `<tr><td class="text"><i>${lageName()} Gruppe</i></td>${mit.map((e) => { const l = M.lage(gruppeIds().map((k) => wert(e, k).v), mass()).v;
+        return `<td>${e.art === "quote" ? euro(l) : zahl(l)}</td>`; }).join("")}</tr></table></div>` +
+      mit.filter((e) => e.hinweis).map((e) => `<p class="hinweis"><b>${esc(e.titel)}:</b> ${esc(e.hinweis)}</p>`).join("") + `</div>`;
+    return html;
+  }
+
+  function vergleichsproduktKarte(pb, ids) {
+    const codes = Object.keys(K.vergleichsprodukte).filter((c) => K.vergleichsprodukte[c].pb === pb);
+    if (!codes.length) return "";
+    const pos = S.knoten.startsWith("F_") ? "S_ORD_ERGEBNIS" : (["S_ORD_ERGEBNIS", "S_ORD_ERTRAEGE", "S_ORD_AUFWAND"].indexOf(S.knoten) >= 0 ? S.knoten : "S_ORD_ERGEBNIS");
+    const bez = S.bezug === "ABS" ? "ABS" : "EW";
+    const wert = (c, k) => {
+      const r = M.vergleichsprodukt(c, k, S.jahr, S.wertart, pos);
+      if (r.v === null) return r;
+      const n = M.bezug(bez, k, S.jahr);
+      return Object.assign(r, { kz: n && n.v ? r.v / n.v : null, nenner: n });
+    };
+    let html = `<div class="karte"><h2>Vergleichsprodukte (Ebene Produkt)</h2><p class="klein">${esc(M.posName[pos])} · ${esc(WERTART[S.wertart])} ${S.jahr} · ${esc(bezugTitel(bez))}</p>` +
+      `<div class="hinweis-box">Zuordnung der Produkte zu Vergleichsprodukten = KI-Vorschlag nach Produktname, vom Team noch nicht bestätigt (Prüfliste M57). ` +
+      `${esc(name(FOKUS))} veröffentlicht nur Produktbereiche – dort bleibt die Zeile leer.</div>` +
+      `<div class="tabelle-scroll"><table><tr><th>Kommune</th>${codes.map((c) => `<th>${esc(K.vergleichsprodukte[c].titel)}</th>`).join("")}</tr>`;
+    ids.forEach((k) => {
+      html += `<tr class="${k === FOKUS ? "fokus" : ""}"><td class="text">${esc(name(k))}</td>`;
+      codes.forEach((c) => {
+        const r = wert(c, k);
+        if (r.v === null || r.kz === null) { html += `<td><span class="luecke" title="${esc(r.grund || "Bezugsgröße fehlt")}">–</span></td>`; return; }
+        const i = r.zeilen[0];
+        const name_ = (D.produktnamen[k] || {})[M.p.nr[i]] || "";
+        const id = beleg("produkt", { i: i, name: name_, zuord: r.zuord[0] });
+        html += `<td><span class="beleg-link" tabindex="0" data-beleg="${id}" title="${esc(r.zuord.map((z) => z.nr).join(", "))}">${euro(r.kz)}</span>` +
+          `${r.bestaetigt ? "" : '<span class="ki" title="Zuordnung KI-Vorschlag, ungeprüft">KI</span>'}${r.fehlt.length ? '<span class="marke" title="Teilprodukte ohne Wert: ' + esc(r.fehlt.join(", ")) + '">teilw.</span>' : ""}</td>`;
+      });
+      html += `</tr>`;
+    });
+    html += `<tr><td class="text"><i>${lageName()} Gruppe</i></td>${codes.map((c) => `<td>${euro(M.lage(gruppeIds().map((k) => wert(c, k).kz).filter((x) => x !== undefined), mass()).v)}</td>`).join("")}</tr></table></div></div>`;
+    return html;
+  }
+
+  function produktKarte(pb) {
+    const mitProdukten = gruppeIds().filter((k) => M.produkteImPb(k, pb, S.jahr, S.wertart).length);
+    if (!mitProdukten.length) return `<div class="karte"><h2>Produkte</h2><p class="hinweis">Keine Produktwerte für ${esc(pbLabel(pb))}, ${esc(WERTART[S.wertart])} ${S.jahr}.</p></div>`;
+    if (mitProdukten.indexOf(S.produktKommune) < 0) S.produktKommune = mitProdukten[0];
+    const k = S.produktKommune, ew = M.bezug("EW", k, S.jahr);
+    const liste = M.produkteImPb(k, pb, S.jahr, S.wertart);
+    const zelle = (p, pos) => {
+      const i = p.pos[pos];
+      return i === undefined ? '<span class="luecke">–</span>'
+        : `<span class="beleg-link" tabindex="0" data-beleg="${beleg("produkt", { i: i, name: p.name })}">${euro(M.p.b[i])}</span>`;
+    };
+    let summe = 0, n = 0;
+    liste.forEach((p) => { const i = p.pos.S_ORD_ERGEBNIS; if (i !== undefined) { summe += M.p.b[i]; n++; } });
+    const pbWert = M.betrag(k, S.jahr, pb, "S_ORD_ERGEBNIS", S.wertart, "ERGEBNIS");
+    let html = `<div class="karte"><h2>Produkte einer Kommune (Drill-down PB › Produkt)</h2>` +
+      `<label class="klein">Kommune <select id="f-produkt-kommune">${mitProdukten.map((x) => `<option value="${x}" ${x === k ? "selected" : ""}>${esc(name(x))}</option>`).join("")}</select></label>` +
+      `<div class="tabelle-scroll"><table><tr><th>Nr.</th><th style="text-align:left">Produkt</th><th>Ord. Erträge</th><th>Ord. Aufwendungen</th><th>Ord. Ergebnis</th><th>je EW</th></tr>` +
+      liste.map((p) => { const i = p.pos.S_ORD_ERGEBNIS;
+        return `<tr><td>${esc(p.nr)}</td><td class="text">${esc(S.anonym ? "" : p.name)}</td><td>${zelle(p, "S_ORD_ERTRAEGE")}</td><td>${zelle(p, "S_ORD_AUFWAND")}</td>` +
+          `<td>${zelle(p, "S_ORD_ERGEBNIS")}</td><td>${i === undefined || !ew ? "–" : euro(M.p.b[i] / ew.v)}</td></tr>`; }).join("") +
+      `<tr><td></td><td class="text"><b>Σ Produkte</b> (${n})</td><td></td><td></td><td>${euro(summe)}</td><td></td></tr>` +
+      `<tr><td></td><td class="text">Wert des Produktbereichs</td><td></td><td></td><td>${pbWert ? euro(pbWert.b) : "–"}</td><td></td></tr></table></div>` +
+      `<p class="hinweis">Σ Produkte ≠ PB möglich (Produkte ohne Wert, Druckfehler der Quelle, z. B. Rosendahl JA 2024); maßgeblich ist der PB-Wert.</p></div>`;
+    return html;
+  }
+
+  /* ---------- Seite: Datenlage ---------- */
+  function seiteDaten() {
+    const h = hk(), basis = wb(), pbs = D.pb.map((p) => p.code).filter((c) => c !== "00");
+    let html = `<div class="karte"><h2>Abdeckung: ${esc(h.titel.replace(" je EW", ""))}</h2><p class="klein">Je Zelle: Gesamthaushalt vorhanden (✓) und Zahl der Produktbereiche 01–17 mit Wert · ${esc(WERTBASIS[basis])}</p>`;
+    Object.keys(WERTART_LANG).forEach((wa) => {
+      html += `<h3>${esc(WERTART_LANG[wa])}</h3><div class="tabelle-scroll"><table><tr><th>Kommune</th>${M.jahre.map((j) => `<th>${j}</th>`).join("")}</tr>` +
+        D.kommunen.map((k) => `<tr class="${k.id === FOKUS ? "fokus" : ""}"><td class="text">${esc(name(k.id))}</td>${M.jahre.map((j) => {
+          const ges = !!M.betragStrikt(k.id, j, "00", h.position, wa, basis);
+          const n = pbs.filter((pb) => M.betragStrikt(k.id, j, pb, h.position, wa, basis)).length;
+          return ges || n ? `<td>${ges ? "✓" : "·"} ${n}</td>` : `<td class="luecke">–</td>`; }).join("")}</tr>`).join("") + `</table></div>`;
+    });
+    html += `</div>`;
+    // Methoden, Freigabe, Prüfstatus
+    const zaehle = (arr) => arr.reduce((m, x) => ((m[x] = (m[x] || 0) + 1), m), {});
+    const meth = zaehle(M.w.m), st = zaehle(M.w.st);
+    const pr = zaehle(M.w.pr.map((_, i) => prText(i)).map((p) => !p ? "ohne Treffer" : p.indexOf(":F") >= 0 ? "F – Fehler" : p.indexOf(":W") >= 0 ? "W – Warnung" : "H – Hinweis"));
+    const tab = (titel, o, nameFn) => `<div class="karte"><h3>${titel}</h3><table>${Object.keys(o).sort().map((x) => `<tr><td class="text">${esc(nameFn ? nameFn(x) : x)}</td><td>${nf0.format(o[x])}</td></tr>`).join("")}</table></div>`;
+    html += `<div class="raster">` + tab("Werte je Extraktionsmethode", meth, (x) => (D.methoden[x] || x) + (D.ki_methoden.indexOf(x) >= 0 ? " (KI)" : "")) +
+      tab("Werte je Freigabestatus", st) + tab("Werte je Prüfstatus (schwerste Stufe)", pr) + `</div>`;
+    // KI-Werte
+    const ki = [];
+    for (let i = 0; i < M.w.n; i++) if (M.w.ki[i]) ki.push(i);
+    html += `<div class="karte"><h3>KI-Werte unter den gezeigten Positionen (${ki.length})</h3>` + (ki.length ? `<table><tr><th>Kommune</th><th>Jahr</th><th>PB</th><th>Position</th><th>Wertart</th><th>Betrag</th></tr>` +
+      ki.map((i) => { const r = { v: M.w.b[i], b: M.w.b[i], zeile: i, k: M.w.k[i], j: M.w.j[i], pb: M.w.pb[i], pos: M.w.pos[i], wa: M.w.wa[i], wb: M.w.wb[i], bez: "ABS" };
+        return `<tr><td class="text">${esc(name(r.k))}</td><td>${r.j}</td><td>${r.pb}</td><td class="text">${esc(M.posName[r.pos])}</td><td>${esc(WERTART_LANG[r.wa])}</td><td>${wertZelle(r)}</td></tr>`; }).join("") + `</table>` : "<p>keine</p>") + `</div>`;
+    // Hinweise Vergleichbarkeit
+    html += `<div class="karte"><h3>Hinweise zur Vergleichbarkeit (${D.hinweise.length})</h3><table><tr><th>Kommune</th><th>PB</th><th>Grund</th><th>Einheiten</th><th>Status</th></tr>` +
+      D.hinweise.map((x) => `<tr><td class="text">${esc(name(x.kommune_id))}</td><td>${esc(x.pb_code)}</td><td class="text">${esc(x.grund)}</td><td class="text">${esc(x.einheiten)}</td><td class="text">${esc(x.status)}</td></tr>`).join("") + `</table></div>`;
+    // Bezugsgrößen
+    html += `<div class="karte"><h3>Bezugsgrößen (GENESIS): Kommunen mit Wert je Jahr</h3><table><tr><th>Bezugsgröße</th>${M.jahre.map((j) => `<th>${j}</th>`).join("")}</tr>` +
+      Object.keys(D.bezug).map((c) => `<tr><td class="text">${esc(K.bezug[c] ? K.bezug[c].titel : c === "SCHULEN" ? "Öffentliche Schulen (Anzahl)" : c)}</td>${M.jahre.map((j) =>
+        `<td>${D.kommunen.filter((k) => D.bezug[c][k.id] && D.bezug[c][k.id][String(j)]).length}</td>`).join("")}</tr>`).join("") + `</table></div>`;
+    return { html: html };
+  }
+
+  /* ---------- Seite: Lesehilfe ---------- */
+  function seiteHilfe() {
+    const m = D.meta;
+    return { html: `<div class="karte hilfe"><h2>Lesehilfe und Methodik</h2>
+      <p><b>Status:</b> Prototyp. Alle Werte sind <b>${esc(m.kennzeichnung)}</b>: aus öffentlichen Haushaltsplänen und Jahresabschlüssen ausgelesen,
+      automatisch summengeprüft, aber noch nicht von Menschen freigegeben (freigegeben: ${nf0.format(m.freigegeben)} von ${nf0.format(m.werte_gesamt)}).
+      Ausgliederungen und Jugendamt sind nicht herausgerechnet, sondern gekennzeichnet.</p>
+      <h3>Aufbau (Beschluss Zwischenpräsentation)</h3>
+      <ul><li><b>Zwei Hauptkennzahlen:</b> Ordentliches Ergebnis je EW (Ergebnisrechnung) und Finanzmittelüberschuss/-fehlbetrag je EW (Finanzrechnung).</li>
+      <li><b>Analysepfad:</b> Gesamt › Produktbereich › Produkt; im Werttreiberbaum Erträge/Aufwendungen nach Arten bzw. Ein-/Auszahlungen.</li>
+      <li><b>Vergleich:</b> mit einer einzelnen Kommune oder mit Median/Mittelwert einer frei wählbaren Vergleichsgruppe; Ranking aller Kommunen.
+      Median ist Standard, weil einzelne Ausreißer (z. B. Gewerbesteuer-Einmalzahlung) den Mittelwert verzerren.</li>
+      <li><b>Ergänzende Kennzahlen</b> je Produktbereich, soweit Daten vorliegen (z. B. Schulen: je Schüler*in, Schüler*innen je Schule).</li></ul>
+      <h3>Regeln</h3>
+      <ul><li><b>Haushalt (Plan) oder Ist:</b> Ein Schalter oben. „Ist“ zeigt das Ergebnis des Jahresabschlusses; liegt er für eine Kommune und ein Jahr
+      noch nicht vor (oder fehlt er in der DB), steht dort das vorläufige Ist und die Zahl trägt das Kennzeichen <span class="marke vorl">vorl.</span>
+      (in Zeitreihen: offener Punkt). Stammt eine Zahl nur aus einem Entwurf, steht <span class="marke vorl">Entwurf</span>. Plan und Ist werden nie gemischt;
+      ebenso Ergebnis- und Finanzrechnung.</li>
+      <li>Vorzeichen wie im NKF: Erträge/Einzahlungen positiv, Aufwendungen/Auszahlungen negativ. Ein höherer Wert ist daher stets haushaltsgünstiger.</li>
+      <li>Lücke bleibt Lücke: Fehlt ein Wert oder eine Bezugsgröße, steht „–“ (bzw. „n. b.“ für nicht besetzte Produktbereiche). Es wird nichts geschätzt;
+      Median und Rang rechnen nur mit vorhandenen Werten (n wird angezeigt).</li>
+      <li>Je EW = Betrag / Einwohner am 31.12. des Haushaltsjahres (IT.NRW 12411-01i). Für Planjahre ohne veröffentlichte Einwohnerzahl gibt es keinen Wert je EW.
+      Je Produktbereich schlägt das Dashboard eine <b>passende Bezugsgröße</b> vor (z. B. Schulen je Schüler*in, Jugendhilfe je Kind unter 18, Straßen je km² Verkehrsfläche) – Tabelle unten.</li>
+      <li>Jede Zahl ist anklickbar: Der Beleg zeigt Dokument, Seite (mit Link), Abrufdatum, Methode, KI-Kennzeichen, Freigabe- und Prüfstatus.
+      <span class="ki">KI</span> markiert Werte bzw. Zuordnungen aus KI-Vorschlägen; △/⚠ markieren Treffer der automatischen Prüfregeln.</li>
+      <li><b>Sicht von:</b> Fokus-Kommune wählbar (Standard Nottuln); alle anderen bilden die Vergleichsgruppe. <b>Drucken</b> druckt die aktuelle Seite (auch als PDF), <b>⤓ CSV</b> speichert eine Tabelle für Excel.</li>
+      <li><b>Plan-Ist-Vergleich</b> (Seite Vergleich &amp; Ranking): Ist minus Plan desselben Jahres – zeigt, wie treffsicher geplant wurde. Das ist die einzige Stelle, an der Plan und Ist nebeneinander stehen, und sie ist so beschriftet.</li>
+      <li>Median und Rang eines Jahres nur, wenn mindestens die Hälfte der Vergleichsgruppe einen Wert hat; sonst „–“ (n im Tooltip).</li>
+      <li>Schalter „anonym“: andere Kommunen als „Kommune A…“, Quellen ausgeblendet. Hinweis: Die Daten selbst bleiben in der Datei (keine Weitergabe-Fassung).</li></ul>
+      <h3>Bezugsgrößen</h3>
+      <table><tr><th>Bezugsgröße</th><th>Statistik (IT.NRW, GENESIS)</th><th>Stichtag</th><th>passend für</th></tr>
+      ${Object.keys(K.bezug).filter((c) => c !== "ABS").map((c) => `<tr><td class="text">${esc(K.bezug[c].titel)}</td><td class="text">${esc(K.bezug[c].tabelle)}</td>` +
+        `<td class="text">${esc(K.bezug[c].stichtag)}</td><td class="text">${esc(Object.keys(K.passend || {}).filter((pb) => K.passend[pb].some((x) => x[0] === c)).map((pb) => "PB " + pb).join(", ") || (c === "EW" ? "alle" : ""))}</td></tr>`).join("")}</table>
+      <h3>Fragen an die Daten (KI)</h3>
+      <p>Optional: Fragen in Alltagssprache, beantwortet von Claude (Anthropic) ausschließlich aus den Daten dieser Datei, jede Zahl mit Beleg.
+      Braucht einen API-Schlüssel (Abrechnung nach Verbrauch, keine Lizenz) – oder ohne Schlüssel: Frage und Datenauszug kopieren und in einen
+      vorhandenen Assistenten (z. B. Copilot) einfügen. Gesendet werden nur öffentliche Daten und die Frage. KI-Antworten sind Vorschläge und als solche gekennzeichnet.</p>
+      <h3>Datenstand</h3>
+      <table><tr><td class="text">Datenbank</td><td class="text">${esc(m.db_datei)} (Schema ${esc(m.schema)})</td></tr>
+      <tr><td class="text">SHA-256</td><td class="text" style="font-size:11px">${esc(m.db_sha256)}</td></tr>
+      <tr><td class="text">Dashboard erzeugt</td><td class="text">${esc(m.erzeugt)}</td></tr>
+      <tr><td class="text">Werte (Hauptfundstellen)</td><td class="text">${nf0.format(m.werte_gesamt)}</td></tr>
+      ${m.vermerk ? `<tr><td class="text">Vermerk</td><td class="text">${esc(m.vermerk)}</td></tr>` : ""}</table>
+      <p class="hinweis">Erzeugt mit <code>python dashboard/bauen.py</code> (Repo finanz-benchmarking). Neue Daten = Skript erneut ausführen.</p></div>` };
+  }
+
+  /* ---------- Hauptschleife ---------- */
+  function seiteHilfeDaten() {
+    const a = seiteHilfe(), b = seiteDaten();
+    return { html: a.html + `<h2 style="margin:18px 0 8px">Datenlage</h2>` + b.html };
+  }
+  function seiteKi() {
+    return { html: KI.html(), nachher: () => KI.verdrahten($("#s-ki"), () => { if (S.seite === "ki") zeichnen(); }) };
+  }
+  const SEITEN = { blick: seiteBlick, ueberblick: seiteUeberblick, baum: seiteBaum, pb: seitePb, ki: seiteKi, hilfe: seiteHilfeDaten };
+  function zeichnen() {
+    BELEGE = [];
+    filterAufbauen();
+    $$(".reiter button").forEach((b) => b.setAttribute("aria-selected", b.dataset.seite === S.seite ? "true" : "false"));
+    $$(".seite").forEach((s) => s.classList.toggle("aktiv", s.id === "s-" + S.seite));
+    const ziel = $("#s-" + S.seite), r = SEITEN[S.seite]();
+    ziel.innerHTML = r.html;
+    if (r.nachher) r.nachher();
+    csvKnoepfe(ziel);
+    const pk = $("#f-produkt-kommune");
+    if (pk) pk.addEventListener("change", (e) => { S.produktKommune = e.target.value; zeichnen(); });
+    $$("[data-seite-wechsel]").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); S.seite = a.dataset.seiteWechsel; zeichnen(); window.scrollTo(0, 0); }));
+    $("#titel-fokus").textContent = name(FOKUS);
+    hashSchreiben();
+  }
+
+  /* CSV-Export jeder Tabelle (für Excel: Semikolon, deutsche Zahlen, UTF-8 mit BOM). Kennzeichen (KI, vorl., △)
+     stehen in einer eigenen Spalte „Kennzeichen“, damit die Zahlen rechenbar bleiben. */
+  function csvZelle(td) {
+    const c = td.cloneNode(true), marken = [];
+    $$(".marke, .ki", c).forEach((m) => { marken.push(m.textContent.trim()); m.parentNode.removeChild(m); });
+    let t = c.textContent.replace(/\s+/g, " ").trim().replace(/−/g, "-");
+    if (/^[-+]?[\d.]+(,\d+)?( Mio\.)?( €| %)?$/.test(t)) t = t.replace(/ €| %/, "");
+    return { t: t, m: marken.join(" ") };
+  }
+  function csvKnoepfe(ziel) {
+    $$(".tabelle-scroll", ziel).forEach((box, n) => {
+      const tab = $("table", box);
+      if (!tab) return;
+      const leiste = document.createElement("div");
+      leiste.className = "csv-leiste";
+      leiste.innerHTML = `<button type="button" class="knopf-klein" title="Tabelle als CSV für Excel speichern">⤓ CSV</button>`;
+      box.parentNode.insertBefore(leiste, box);
+      leiste.firstChild.addEventListener("click", () => {
+        const zeilen = Array.from(tab.rows).map((tr) => {
+          const z = Array.from(tr.cells).map(csvZelle);
+          return z.map((x) => x.t).concat([z.map((x) => x.m).filter(Boolean).join(" ")]);
+        });
+        if (zeilen.length) zeilen[0][zeilen[0].length - 1] = "Kennzeichen";
+        const kopf = [["Finanz-Benchmarking " + name(FOKUS) + " · " + WERTART[S.wertart] + " " + S.jahr + " · Werte " +
+          D.meta.kennzeichnung + " · Datenstand " + (D.meta.db_datei || "")]];
+        const text = kopf.concat(zeilen).map((z) => z.map((x) => /[;"\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x).join(";")).join("\r\n");
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob(["﻿" + text], { type: "text/csv;charset=utf-8" }));
+        a.download = `Benchmarking_${S.seite}_${S.jahr}_${n + 1}.csv`;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      });
+    });
+  }
+
+  /* Zustand in der Adresse (#…), damit eine Ansicht als Link weitergegeben werden kann. */
+  function hashSchreiben() {
+    const p = new URLSearchParams({ s: S.seite, k: S.kennzahl, n: S.knoten, pb: S.pb, wa: S.wertart, j: S.jahr, b: S.bezug,
+      v: S.vergleich, g: Array.from(S.gruppe).join(","), a: S.anonym ? 1 : 0 });
+    if (FOKUS !== FOKUS_STANDARD) p.set("f", FOKUS);
+    // In Vorschaufenstern (Teams, SharePoint, Outlook: „sandboxed“) ist die Adresse gesperrt → still weiter.
+    try { history.replaceState(null, "", "#" + p.toString()); } catch (e) { /* Link-Funktion dort nicht verfügbar */ }
+  }
+  function hashLesen() {
+    let h = "";
+    try { h = location.hash; } catch (e) { return; }
+    if (!h) return;
+    const p = new URLSearchParams(h.slice(1));
+    if (p.get("f") && M.kommuneNach[p.get("f")]) fokusSetzen(p.get("f"));
+    const setze = (f, key, ok) => { const v = p.get(key); if (v !== null && ok(v)) S[f] = v; };
+    setze("seite", "s", (v) => SEITEN[v]);
+    setze("kennzahl", "k", (v) => K.haupt.some((h) => h.id === v));
+    setze("knoten", "n", (v) => M.posName[v]);
+    setze("pb", "pb", (v) => M.pbName[v]);
+    if (p.get("wa") === "VORL_IST") p.set("wa", "IST");      // alte Links (vor 07.12.)
+    setze("wertart", "wa", (v) => WERTART[v]);
+    setze("bezug", "b", (v) => K.bezug[v]);
+    setze("vergleich", "v", (v) => v === "MEDIAN" || v === "MITTEL" || M.kommuneNach[v]);
+    if (p.get("j") && M.jahre.indexOf(+p.get("j")) >= 0) S.jahr = +p.get("j");
+    if (p.get("g") !== null) S.gruppe = new Set(p.get("g").split(",").filter((x) => M.kommuneNach[x] && x !== FOKUS));
+    S.anonym = p.get("a") === "1";
+    $("#anonym").checked = S.anonym;
+    if (!knotenListe().some((x) => x[0] === S.knoten)) S.knoten = hk().position;
+  }
+
+  const KI = new KiFragen({ M: M, D: D, K: K, FOKUS: FOKUS, S: S, name: name, euro: euro, zahl: zahl, pbLabel: pbLabel,
+    bezugTitel: bezugTitel, WERTART_LANG: WERTART_LANG });
+
+  function start() {
+    S.jahr = standardJahr(S.wertart, "S_ORD_ERGEBNIS", "ERGEBNIS");
+    hashLesen();
+    const m = D.meta;
+    $("#banner").innerHTML = `<b>Prototyp · Werte ${esc(m.kennzeichnung)}.</b> Datenstand ${esc(m.db_datei || "–")} (Schema ${esc(m.schema)}), ` +
+      `${nf0.format(m.werte_gesamt)} Werte, davon freigegeben ${nf0.format(m.freigegeben)}. Jede Zahl anklicken = Beleg mit Quelle und Seite.`;
+    // Banner einklappbar halten: kurze Fassung
+    $("#banner").title = "Werte vorläufig und unbereinigt";
+    $("#fuss").textContent = `Praxisprojekt FH Münster für die Gemeinde Nottuln · nur öffentliche Dokumente und amtliche Statistik (IT.NRW) · erzeugt ${m.erzeugt}`;
+    filterVerdrahten();
+    zeichnen();
+    window.addEventListener("resize", () => { clearTimeout(start.t); start.t = setTimeout(zeichnen, 200); });
+  }
+  start();
+})();
+
+</script>
+
+<!-- ===== Anmeldung + Laden aus Supabase (eingefügt von scripts/dashboard_hochladen.py) ===== -->
+<style>
+  #anmeldung { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center;
+    background: #f3f5f8; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1c2330; }
+  #anmeldung[hidden] { display: none; }
+  #anmeldung .anm-karte { width: min(380px, calc(100% - 2rem)); background: #fff; border: 1px solid #dde2ea;
+    border-radius: 10px; padding: 1.5rem; display: grid; gap: 1rem; }
+  #anmeldung h1 { font-size: 1.2rem; margin: 0; }
+  #anmeldung p { margin: 0; font-size: .875rem; color: #5b6575; }
+  #anmeldung form { display: grid; gap: .9rem; }
+  #anmeldung form[hidden] { display: none; }
+  #anmeldung label { display: grid; gap: .3rem; font-size: .875rem; color: #5b6575; }
+  #anmeldung input { font: inherit; padding: .5rem .6rem; border: 1px solid #c9d0db; border-radius: 6px; }
+  #anmeldung button { font: inherit; cursor: pointer; border: 0; border-radius: 6px; padding: .6rem 1rem;
+    background: #1f5aa6; color: #fff; }
+  #anmeldung :focus-visible { outline: 3px solid #1f5aa6; outline-offset: 2px; }
+  .anm-fehler { color: #b3261e !important; }
+  .anm-info { color: #1c2330 !important; }
+  #anm-abmelden { position: fixed; right: .75rem; bottom: .75rem; z-index: 9999; font: 12px system-ui, sans-serif;
+    background: rgba(255,255,255,.9); border: 1px solid #c9d0db; border-radius: 6px; padding: .3rem .6rem; cursor: pointer; }
+  #anm-abmelden[hidden] { display: none; }
+  @media print { #anm-abmelden { display: none; } }
+</style>
+<div id="anmeldung" role="dialog" aria-labelledby="anm-titel">
+  <div class="anm-karte">
+    <h1 id="anm-titel">Finanz-Benchmarking Kreis Coesfeld</h1>
+    <p>Prototyp · alle Werte vorläufig, unbereinigt</p>
+    <form id="anm-form" hidden>
+      <label>E-Mail <input type="email" id="anm-email" autocomplete="username" required></label>
+      <label>Passwort <input type="password" id="anm-passwort" autocomplete="current-password" required></label>
+      <button type="submit">Anmelden</button>
+    </form>
+    <p id="anm-status" class="anm-info" role="status">Wird gestartet …</p>
   </div>
+</div>
+<button type="button" id="anm-abmelden" hidden>Abmelden</button>
+<script type="module" src="lade.js"></script>
 </body>
 </html>

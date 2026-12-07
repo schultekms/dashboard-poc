@@ -4,7 +4,10 @@ Diese Datei beim Vibe-Coding immer mitgeben. Sie beschreibt Architektur und Rege
 
 ## Architektur
 - Statisches Frontend in `docs/` (plain HTML + ES-Module, kein Build-Tool, kein Framework).
-- Charts: Apache ECharts 5 (global `echarts`, per CDN).
+- Charts: frei wählbar (ECharts, D3, Chart.js, Plotly, Observable Plot, reines SVG, aus Claude exportiertes HTML …).
+  Das Startgerüst nutzt Apache ECharts 5 nur als Beispiel. Bedingungen: läuft als statische Seite im Browser,
+  Bibliotheken per CDN-Link oder inline, KEIN Build-Schritt nötig.
+- Daten immer live aus Supabase laden, NICHT als Kopie ins HTML schreiben (sonst veralten sie).
 - Daten: Supabase (Postgres) über `@supabase/supabase-js` v2 direkt aus dem Browser.
 - Nur öffentlich zugängliche Daten: Jede angemeldete Person sieht alles (RLS-Policy `to authenticated using (true)`).
   Nicht angemeldete Besucher sehen nichts. Schreiben nur über SQL Editor / Secret-Key.

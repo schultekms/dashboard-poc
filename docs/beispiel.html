@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kommunal-Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <div id="demo-hinweis" class="hinweis" hidden>
+    Demo-Modus: Es werden Beispieldaten angezeigt. Trage in <code>config.js</code> deine Supabase-Zugangsdaten ein.
+  </div>
+
+  <!-- Anmeldung -->
+  <main id="login" class="login" hidden>
+    <form id="login-form" class="karte">
+      <h1>Kommunal-Dashboard</h1>
+      <label>E-Mail <input type="email" name="email" autocomplete="username" required></label>
+      <label>Passwort <input type="password" name="passwort" autocomplete="current-password" required></label>
+      <button type="submit">Anmelden</button>
+      <button type="button" id="vergessen" class="link">Passwort vergessen?</button>
+      <button type="button" id="zur-registrierung" class="link">Noch kein Konto? Mit Dienst-E-Mail registrieren</button>
+      <p id="login-fehler" class="fehler" role="alert" hidden></p>
+      <p id="login-info" class="info" role="status" hidden></p>
+    </form>
+
+    <!-- Registrierung (nur für freigeschaltete E-Mail-Domains, z. B. @nottuln.de) -->
+    <form id="registrieren-form" class="karte" hidden>
+      <h1>Registrieren</h1>
+      <p class="leise">Mit der E-Mail-Adresse deiner Verwaltung. Du bekommst danach eine Mail zur Bestätigung.</p>
+      <label>Dienstliche E-Mail <input type="email" name="email" autocomplete="username" required></label>
+      <label>Passwort <input type="password" name="passwort" autocomplete="new-password" minlength="8" required></label>
+      <label>Passwort wiederholen <input type="password" name="wiederholung" autocomplete="new-password" minlength="8" required></label>
+      <button type="submit">Konto anlegen</button>
+      <button type="button" id="zur-anmeldung" class="link">Zurück zur Anmeldung</button>
+      <p id="registrieren-fehler" class="fehler" role="alert" hidden></p>
+      <p id="registrieren-info" class="info" role="status" hidden></p>
+    </form>
+
+    <!-- Passwort setzen (nach Einladung oder „Passwort vergessen“) -->
+    <form id="passwort-form" class="karte" hidden>
+      <h1>Passwort festlegen</h1>
+      <p class="leise">Bitte vergib ein Passwort für dein Konto (mindestens 8 Zeichen).</p>
+      <label>Neues Passwort <input type="password" name="passwort" autocomplete="new-password" minlength="8" required></label>
+      <label>Passwort wiederholen <input type="password" name="wiederholung" autocomplete="new-password" minlength="8" required></label>
+      <button type="submit">Speichern</button>
+      <p id="passwort-fehler" class="fehler" role="alert" hidden></p>
+    </form>
+  </main>
+
+  <!-- Dashboard -->
+  <div id="app" hidden>
+    <header class="kopf">
+      <h1>Kommunal-Dashboard</h1>
+      <label class="auswahl">Kommune <select id="kommune"></select></label>
+      <span class="nutzer"><span id="nutzer"></span> <button id="abmelden" class="link">Abmelden</button></span>
+    </header>
+
+    <main class="inhalt">
+      <p id="fehler" class="fehler" role="alert" hidden></p>
+
+      <section aria-labelledby="kpi-titel">
+        <h2 id="kpi-titel">Aktuelle Kennzahlen <span id="stand" class="leise"></span></h2>
+        <div id="kpis" class="kpi-raster"></div>
+      </section>
+
+      <section class="karte" aria-labelledby="verlauf-titel">
+        <div class="karte-kopf">
+          <h2 id="verlauf-titel">Verlauf</h2>
+          <label class="auswahl">Kennzahl <select id="kennzahl"></select></label>
+        </div>
+        <div id="chart" class="chart" role="img"></div>
+        <details>
+          <summary>Werte als Tabelle anzeigen</summary>
+          <table id="tabelle">
+            <thead><tr><th scope="col">Stichtag</th><th scope="col" class="zahl">Wert</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </details>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
