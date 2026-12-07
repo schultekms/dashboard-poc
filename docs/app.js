@@ -3,6 +3,13 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
 const DEMO = !SUPABASE_URL || !SUPABASE_ANON_KEY;
 const $ = (sel) => document.querySelector(sel);
 const state = { kommune: null, kennzahl: null, aktuell: [] };
+let passwortGesetzt = false;
+
+// Kommt jemand über einen Einladungs- oder Passwort-Link? Vor createClient auslesen,
+// weil Supabase den Teil hinter # danach entfernt.
+const LINK = new URLSearchParams(location.hash.slice(1));
+const LINK_TYP = LINK.get("type");                 // "invite" oder "recovery"
+const LINK_FEHLER = LINK.get("error_description"); // z. B. abgelaufener Link
 
 /* ------------------------------------------------------------------ *
  * Datenzugriff – Supabase und Demo haben dieselbe Schnittstelle,
@@ -22,6 +29,10 @@ function supabaseDb(sb) {
     async session() { return (await sb.auth.getSession()).data.session; },
     async login(email, password) { ok(await sb.auth.signInWithPassword({ email, password })); },
     async logout() { await sb.auth.signOut(); },
+    async passwortVergessen(email) {
+      ok(await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }));
+    },
+    async passwortSetzen(passwort) { ok(await sb.auth.updateUser({ password: passwort })); },
     async kommunen() {
       return ok(await sb.from("kommunen").select("id, name, ags").order("name"));
     },
@@ -65,6 +76,8 @@ function demoDb() {
     async session() { return { user: { email: "demo@example.org" } }; },
     async login() {},
     async logout() { alertlos("Im Demo-Modus gibt es keine Abmeldung."); },
+    async passwortVergessen() {},
+    async passwortSetzen() {},
     async kommunen() { return kommunen; },
     async aktuell(id) {
       return kennzahlen.map((kz) => {
@@ -99,14 +112,52 @@ function alertlos(text) { const f = $("#fehler"); f.textContent = text; f.hidden
 async function start() {
   $("#demo-hinweis").hidden = !DEMO;
   const session = await db.session();
-  if (session) await zeigeDashboard(session.user);
-  else zeigeLogin();
+  if (session && (LINK_TYP === "invite" || LINK_TYP === "recovery") && !passwortGesetzt) return zeigePasswortForm();
+  if (session) return zeigeDashboard(session.user);
+  zeigeLogin();
+  if (LINK_FEHLER) zeigeFehler($("#login-fehler"), `${LINK_FEHLER} Bitte „Passwort vergessen?“ nutzen, um einen neuen Link zu bekommen.`);
 }
 
 function zeigeLogin() {
   $("#app").hidden = true;
   $("#login").hidden = false;
+  $("#login-form").hidden = false;
+  $("#passwort-form").hidden = true;
 }
+
+function zeigePasswortForm() {
+  $("#app").hidden = true;
+  $("#login").hidden = false;
+  $("#login-form").hidden = true;
+  $("#passwort-form").hidden = false;
+}
+
+$("#passwort-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  $("#passwort-fehler").hidden = true;
+  if (f.get("passwort") !== f.get("wiederholung")) {
+    return zeigeFehler($("#passwort-fehler"), "Die Passwörter stimmen nicht überein.");
+  }
+  try {
+    await db.passwortSetzen(f.get("passwort"));
+    passwortGesetzt = true;
+    history.replaceState(null, "", location.pathname);
+    await start();
+  } catch (err) { zeigeFehler($("#passwort-fehler"), err); }
+});
+
+$("#vergessen").addEventListener("click", async () => {
+  const email = $("#login-form").email.value.trim();
+  $("#login-fehler").hidden = true;
+  $("#login-info").hidden = true;
+  if (!email) return zeigeFehler($("#login-fehler"), "Bitte zuerst oben die E-Mail-Adresse eingeben.");
+  try {
+    await db.passwortVergessen(email);
+    $("#login-info").textContent = "Falls ein Konto existiert, ist eine E-Mail mit einem Link unterwegs.";
+    $("#login-info").hidden = false;
+  } catch (err) { zeigeFehler($("#login-fehler"), err); }
+});
 
 $("#login-form").addEventListener("submit", async (e) => {
   e.preventDefault();

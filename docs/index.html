@@ -20,7 +20,19 @@
       <label>E-Mail <input type="email" name="email" autocomplete="username" required></label>
       <label>Passwort <input type="password" name="passwort" autocomplete="current-password" required></label>
       <button type="submit">Anmelden</button>
+      <button type="button" id="vergessen" class="link">Passwort vergessen?</button>
       <p id="login-fehler" class="fehler" role="alert" hidden></p>
+      <p id="login-info" class="info" role="status" hidden></p>
+    </form>
+
+    <!-- Passwort setzen (nach Einladung oder „Passwort vergessen“) -->
+    <form id="passwort-form" class="karte" hidden>
+      <h1>Passwort festlegen</h1>
+      <p class="leise">Bitte vergib ein Passwort für dein Konto (mindestens 8 Zeichen).</p>
+      <label>Neues Passwort <input type="password" name="passwort" autocomplete="new-password" minlength="8" required></label>
+      <label>Passwort wiederholen <input type="password" name="wiederholung" autocomplete="new-password" minlength="8" required></label>
+      <button type="submit">Speichern</button>
+      <p id="passwort-fehler" class="fehler" role="alert" hidden></p>
     </form>
   </main>
 

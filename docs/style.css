@@ -64,6 +64,7 @@ th, td { padding: .35rem .75rem; border-bottom: 1px solid var(--rand); text-alig
 .zahl { text-align: right; font-variant-numeric: tabular-nums; }
 
 .fehler { color: var(--schlecht); margin: 0; }
+.info { color: var(--gut); margin: 0; }
 
 /* Login */
 .login { min-height: 100vh; display: grid; place-items: center; padding: 1rem; }
