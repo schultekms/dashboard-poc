@@ -11,6 +11,22 @@ const MAX_AUSGABE = 8000; // Gratismodelle vertragen oft keine 16.000 Ausgabe-To
 
 let freieIds = [];
 
+// Sitz des Modellherstellers, abgeleitet aus dem Präfix der OpenRouter-ID (z. B. "mistralai/…").
+// Achtung: Das ist die HERKUNFT DES MODELLS, nicht der Ort der Verarbeitung. Kostenlose Modelle
+// laufen bei wechselnden Anbietern, meist in den USA.
+const HERKUNFT = {
+  mistralai: "EU: Frankreich", tngtech: "EU: Deutschland", "aleph-alpha": "EU: Deutschland",
+  google: "USA", "meta-llama": "USA", meta: "USA", nvidia: "USA", openai: "USA", microsoft: "USA",
+  "x-ai": "USA", amazon: "USA", "arcee-ai": "USA", nousresearch: "USA", cognitivecomputations: "USA",
+  allenai: "USA", "ibm-granite": "USA", liquid: "USA", inception: "USA", openrouter: "USA",
+  deepseek: "China", qwen: "China", "z-ai": "China", thudm: "China", moonshotai: "China", minimax: "China",
+  baidu: "China", tencent: "China", stepfun: "China", "stepfun-ai": "China", meituan: "China",
+  bytedance: "China", kwaipilot: "China", inclusionai: "China",
+  cohere: "Kanada", ai21: "Israel",
+};
+const herkunftVon = (id) => HERKUNFT[id.split("/")[0]] || "Herkunft unbekannt";
+const istEU = (id) => herkunftVon(id).startsWith("EU");
+
 // Kostenlose Modelle mit Werkzeug-Unterstützung live von OpenRouter holen.
 // Rückgabe im Format der Modellliste des Dashboards: [[id, Bezeichnung], …]
 export async function ladeFreieModelle() {
@@ -20,13 +36,18 @@ export async function ladeFreieModelle() {
     const r = await fetch(OR_MODELLE_URL, { signal: ctrl.signal });
     clearTimeout(timer);
     const { data } = await r.json();
-    const liste = data
+    const geeignet = data
       .filter((m) => m.id.endsWith(":free"))
       .filter((m) => (m.supported_parameters || []).includes("tools"))
       .filter((m) => (m.context_length || 0) >= 32000)
-      .sort((a, b) => (b.context_length || 0) - (a.context_length || 0))
-      .slice(0, MAX_MODELLE)
-      .map((m) => [m.id, `${m.name.replace(/\s*\(free\)\s*/i, "")} – kostenlos (OpenRouter)`]);
+      .sort((a, b) => (b.context_length || 0) - (a.context_length || 0));
+    // EU-Modelle zuerst und immer dabei, danach die übrigen bis MAX_MODELLE
+    const eu = geeignet.filter((m) => istEU(m.id));
+    const rest = geeignet.filter((m) => !istEU(m.id)).slice(0, Math.max(0, MAX_MODELLE - eu.length));
+    const liste = [...eu, ...rest].map((m) => [
+      m.id,
+      `${m.name.replace(/\s*\(free\)\s*/i, "")} – kostenlos · ${herkunftVon(m.id)} (OpenRouter)`,
+    ]);
     freieIds = liste.map((m) => m[0]);
     return liste;
   } catch (e) {
@@ -47,6 +68,7 @@ export function passeCodeAn(code) {
     "Für die Antworten hier braucht es einen API-Schlüssel von Anthropic (console.anthropic.com → API Keys). Abgerechnet wird je Frage",
     "<b>Kostenlos:</b> Schlüssel von OpenRouter eintragen (openrouter.ai → Keys, beginnt mit sk-or-) und ein kostenloses Modell wählen; " +
       "reicht für etwa 10–15 Fragen pro Tag, Antworten sind weniger zuverlässig als mit Claude. " +
+      "Die Angabe hinter dem Modell (z. B. „EU: Frankreich“) ist der Sitz des Herstellers, nicht der Ort der Verarbeitung. " +
       "<b>Mit Claude:</b> Schlüssel von Anthropic (console.anthropic.com → API Keys), abgerechnet je Frage"
   );
   ersetze("Die KI (Claude von Anthropic)", "Die KI (kostenlose Modelle über OpenRouter oder Claude von Anthropic)");
