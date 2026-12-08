@@ -52,6 +52,16 @@ Die Daten sind danach sofort live. Meldet das Skript „index.html geändert“ 
 zusätzlich committen und pushen. In Supabase bleiben die letzten 5 Stände erhalten
 (Übersicht: `select * from dashboard_staende;`).
 
+## Fragen an die Daten mit kostenlosen Modellen (OpenRouter)
+
+`docs/openrouter.js` leitet die KI-Anfragen des Dashboards an OpenRouter um, wenn im Feld
+„API-Schlüssel“ ein OpenRouter-Schlüssel (`sk-or-…`) steht. Die Liste der kostenlosen Modelle
+(`:free`, mit Werkzeug-Unterstützung, ab 32k Kontext) wird beim Start live von OpenRouter geladen und
+steht in der Modellauswahl vor den Claude-Modellen. Mit einem Anthropic-Schlüssel (`sk-ant-…`) bleibt
+alles wie bisher. Die Anpassung greift beim Laden, übersteht also jeden Neubau des Dashboards.
+Limit: 50 Anfragen pro Tag und OpenRouter-Konto (eine Frage = mehrere Anfragen), nach einmalig 10 $
+Guthaben 1.000 pro Tag.
+
 ## Nutzer verwalten
 
 **Voraussetzung:** eigener SMTP-Server in Supabase (Project Settings → Authentication → SMTP).

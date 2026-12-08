@@ -3,6 +3,7 @@
 // index.html wird von scripts/dashboard_hochladen.py erzeugt – diese Datei bleibt gleich.
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import { ladeFreieModelle, passeCodeAn, installiereUmleitung } from "./openrouter.js";
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = (id) => document.getElementById(id);
@@ -27,6 +28,7 @@ async function starten() {
   $("anm-form").hidden = true;
   status("Daten werden geladen …");
 
+  const modelleLaden = ladeFreieModelle(); // parallel zum Datenstand
   const { data, error } = await sb
     .from("dashboard_stand")
     .select("daten_text, vermerk, db_datei, hochgeladen_am")
@@ -38,8 +40,10 @@ async function starten() {
 
   // Daten an die Stelle legen, an der das Dashboard sie erwartet, dann den Code starten.
   $("daten").textContent = data.daten_text;
+  window.__FREIE_MODELLE = await modelleLaden;
+  installiereUmleitung();
   const code = document.createElement("script");
-  code.textContent = $("dashboard-code").textContent;
+  code.textContent = passeCodeAn($("dashboard-code").textContent);
   document.body.appendChild(code);
 
   box.hidden = true;
