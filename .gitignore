@@ -4,3 +4,13 @@
 scripts/nutzer.csv
 .DS_Store
 __pycache__/
+
+# Nutzerlisten und Zugangsdaten nie ins öffentliche Repo
+scripts/*.csv
+scripts/*.txt
+!scripts/nutzer.beispiel.csv
+
+# Excel-Listen und Office-Sperrdateien nie ins Repo
+*.xlsx
+*.xls
+~$*
