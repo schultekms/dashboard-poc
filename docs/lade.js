@@ -5,6 +5,13 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import { ladeFreieModelle, passeCodeAn, installiereUmleitung } from "./openrouter.js";
 
+// Kommt jemand über einen Einladungs- oder Passwort-Link? Vor createClient auslesen,
+// weil Supabase den Teil hinter # danach entfernt.
+const LINK = new URLSearchParams(location.hash.slice(1));
+const LINK_TYP = LINK.get("type");                 // "invite" oder "recovery"
+const LINK_FEHLER = LINK.get("error_description"); // z. B. abgelaufener Link
+let passwortGesetzt = false;
+
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = (id) => document.getElementById(id);
 const box = $("anmeldung");
@@ -24,7 +31,14 @@ function zeigeFormular() {
 
 async function starten() {
   const { data: { session } } = await sb.auth.getSession();
-  if (!session) return zeigeFormular();
+  if (session && (LINK_TYP === "invite" || LINK_TYP === "recovery") && !passwortGesetzt) {
+    return zeigePasswortFormular();
+  }
+  if (!session) {
+    zeigeFormular();
+    if (LINK_FEHLER) status(`${LINK_FEHLER} – bitte eine neue Einladung anfordern.`, true);
+    return;
+  }
   $("anm-form").hidden = true;
   status("Daten werden geladen …");
 
@@ -70,6 +84,32 @@ function zeigeVerbindung(d) {
   badge.title = ["Daten live aus der Supabase-Datenbank geladen", d.vermerk, d.db_datei && `DB: ${d.db_datei}`,
     `hochgeladen: ${zeit}`].filter(Boolean).join("\n");
   (document.querySelector(".kopf-schalter") || document.querySelector(".kopf") || document.body).prepend(badge);
+}
+
+// Nach Einladung oder „Passwort vergessen“: eigenes Passwort festlegen
+function zeigePasswortFormular() {
+  status("");
+  $("anm-form").hidden = true;
+  const form = document.createElement("form");
+  form.id = "anm-passwort-form";
+  form.innerHTML = `
+    <p>Willkommen! Bitte lege ein Passwort für dein Konto fest (mindestens 8 Zeichen).</p>
+    <label>Neues Passwort <input type="password" id="anm-neu" autocomplete="new-password" minlength="8" required></label>
+    <label>Passwort wiederholen <input type="password" id="anm-neu2" autocomplete="new-password" minlength="8" required></label>
+    <button type="submit">Passwort speichern</button>`;
+  $("anm-status").before(form);
+  $("anm-neu").focus();
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if ($("anm-neu").value !== $("anm-neu2").value) return status("Die Passwörter stimmen nicht überein.", true);
+    status("Speichere …");
+    const { error } = await sb.auth.updateUser({ password: $("anm-neu").value });
+    if (error) return status(`Passwort konnte nicht gespeichert werden: ${error.message}`, true);
+    passwortGesetzt = true;
+    history.replaceState(null, "", location.pathname);
+    form.remove();
+    starten();
+  });
 }
 
 $("anm-form").addEventListener("submit", async (e) => {
