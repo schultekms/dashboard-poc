@@ -14,3 +14,7 @@ scripts/*.txt
 *.xlsx
 *.xls
 ~$*
+
+# Zugangsdaten, egal wo und in welchem Format
+zugangsdaten_*
+*zugangsdaten*

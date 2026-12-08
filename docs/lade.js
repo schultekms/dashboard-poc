@@ -55,7 +55,9 @@ async function starten() {
   // Daten an die Stelle legen, an der das Dashboard sie erwartet, dann den Code starten.
   $("daten").textContent = data.daten_text;
   window.__FREIE_MODELLE = await modelleLaden;
-  installiereUmleitung();
+  installiereUmleitung({ sb, supabaseUrl: SUPABASE_URL, anonKey: SUPABASE_ANON_KEY });
+  // Früher im Browser gespeicherte API-Schlüssel entfernen – sie werden nicht mehr gebraucht.
+  try { localStorage.removeItem("fb-nottuln-ki-schluessel"); } catch (e) { /* ohne Speicher */ }
   const code = document.createElement("script");
   code.textContent = passeCodeAn($("dashboard-code").textContent);
   document.body.appendChild(code);

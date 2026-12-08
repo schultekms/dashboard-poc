@@ -1,10 +1,9 @@
-// OpenRouter-Anbindung für „Fragen an die Daten“.
-// Das Dashboard spricht die Schnittstelle von Anthropic. Ist ein OpenRouter-Schlüssel (sk-or-…)
-// eingetragen, übersetzt diese Datei die Anfragen ins OpenRouter-Format und die Antworten zurück.
-// Mit einem Anthropic-Schlüssel (sk-ant-…) bleibt alles wie bisher.
+// Kostenlose KI-Modelle für „Fragen an die Daten“.
+// Das Dashboard spricht die Schnittstelle von Anthropic. Für kostenlose Modelle übersetzt diese Datei
+// die Anfragen ins OpenRouter-Format und schickt sie an die Supabase Edge Function "ki", die sie mit
+// dem dort hinterlegten Schlüssel an OpenRouter weiterleitet. Anthropic/Claude wird nicht mehr verwendet.
 
 const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
-const OR_URL = "https://openrouter.ai/api/v1/chat/completions";
 const OR_MODELLE_URL = "https://openrouter.ai/api/v1/models";
 const MAX_MODELLE = 8;
 const MAX_AUSGABE = 8000; // Gratismodelle vertragen oft keine 16.000 Ausgabe-Tokens
@@ -56,23 +55,32 @@ export async function ladeFreieModelle() {
   }
 }
 
-// Texte im Dashboard-Code anpassen, bevor er startet. Fehlt eine Stelle (neue Dashboard-Version),
-// wird sie übersprungen – die Umleitung funktioniert trotzdem.
+// Dashboard-Code anpassen, bevor er startet: nur noch kostenlose Modelle, kein Schlüsselfeld.
+// Fehlt eine Stelle (neue Dashboard-Version), wird sie übersprungen – die Umleitung greift trotzdem.
+export const KEIN_MODELL = "keine/verfuegbar";
 export function passeCodeAn(code) {
   const ersetze = (alt, neu) => {
     if (code.includes(alt)) code = code.replace(alt, neu);
-    else console.warn("OpenRouter-Anpassung: Stelle nicht gefunden:", alt.slice(0, 50));
+    else console.warn("KI-Anpassung: Stelle nicht gefunden:", alt.slice(0, 50));
   };
-  ersetze("const MODELLE = [", "const MODELLE = [...(window.__FREIE_MODELLE || []), ");
+  // Modellliste = nur die kostenlosen Modelle (Claude-Einträge werden nicht mehr verwendet)
+  ersetze("const MODELLE = [",
+    "const MODELLE = (window.__FREIE_MODELLE || []).length ? window.__FREIE_MODELLE : " +
+    `[["${KEIN_MODELL}", "Keine kostenlosen Modelle erreichbar – Seite neu laden"]]; const __ALTE_MODELLE = [`);
+  // kein Schlüssel nötig
+  ersetze("if (!this.schluessel) { this.anzeige.push(", "if (false) { this.anzeige.push(");
+  ersetze('<b>Einrichtung</b> (einmalig, ${this.schluessel ? "Schlüssel ist eingetragen" : "noch kein Schlüssel"})',
+    "<b>Modell</b> (kostenlos, kein Schlüssel nötig)");
   ersetze(
     "Für die Antworten hier braucht es einen API-Schlüssel von Anthropic (console.anthropic.com → API Keys). Abgerechnet wird je Frage",
-    "<b>Kostenlos:</b> Schlüssel von OpenRouter eintragen (openrouter.ai → Keys, beginnt mit sk-or-) und ein kostenloses Modell wählen; " +
-      "reicht für etwa 10–15 Fragen pro Tag, Antworten sind weniger zuverlässig als mit Claude. " +
-      "Die Angabe hinter dem Modell (z. B. „EU: Frankreich“) ist der Sitz des Herstellers, nicht der Ort der Verarbeitung. " +
-      "<b>Mit Claude:</b> Schlüssel von Anthropic (console.anthropic.com → API Keys), abgerechnet je Frage"
+    "Die Antworten kommen von kostenlosen KI-Modellen über OpenRouter, ohne eigenen Schlüssel. Pro Person und Tag gibt es " +
+      "eine feste Zahl Anfragen (eine Frage braucht meist 3–6). Kostenlose Modelle sind weniger zuverlässig – Zahlen über die Belege prüfen. " +
+      "Die Angabe hinter dem Modell (z. B. „EU: Frankreich“) ist der Sitz des Herstellers, nicht der Ort der Verarbeitung. Es entstehen keine Kosten"
   );
-  ersetze("Die KI (Claude von Anthropic)", "Die KI (kostenlose Modelle über OpenRouter oder Claude von Anthropic)");
-  ersetze('placeholder="sk-ant-…"', 'placeholder="sk-or-… (OpenRouter) oder sk-ant-… (Anthropic)"');
+  ersetze("nach Verbrauch (meist wenige Cent), keine Lizenz, keine Installation.", "für Sie, keine Lizenz, keine Installation.");
+  ersetze("<label>API-Schlüssel <input", "<label style=\"display:none\">API-Schlüssel <input");
+  ersetze('<label><input type="checkbox" id="ki-merken"', '<label style="display:none"><input type="checkbox" id="ki-merken"');
+  ersetze("Die KI (Claude von Anthropic)", "Die KI (kostenlose Modelle über OpenRouter)");
   return code;
 }
 
@@ -142,39 +150,36 @@ function zuAnthropic(j) {
   return { content, stop_reason: stop };
 }
 
-// fetch umleiten, bevor der Dashboard-Code startet
-export function installiereUmleitung() {
+// fetch umleiten, bevor der Dashboard-Code startet: Jede KI-Anfrage des Dashboards geht an die
+// Supabase Edge Function "ki" (OpenRouter-Schlüssel liegt dort). Direkt zu Anthropic geht nichts mehr.
+export function installiereUmleitung({ sb, supabaseUrl, anonKey }) {
   const original = window.fetch.bind(window);
+  const KI_URL = `${supabaseUrl.replace(/\/$/, "")}/functions/v1/ki`;
   window.fetch = async (url, opts = {}) => {
     if (typeof url !== "string" || !url.startsWith(ANTHROPIC_URL)) return original(url, opts);
-    const key = (opts.headers && (opts.headers["x-api-key"] || opts.headers["X-Api-Key"])) || "";
     const body = JSON.parse(opts.body || "{}");
-    const freiesModell = String(body.model || "").includes("/");
-
-    if (!key.startsWith("sk-or-")) {
-      if (freiesModell) return fehlerAntwort(400, "Kostenlose Modelle brauchen einen OpenRouter-Schlüssel (sk-or-…). Mit einem Anthropic-Schlüssel bitte ein Claude-Modell wählen.");
-      return original(url, opts);
-    }
-    if (!freiesModell) {
-      return fehlerAntwort(400, "Mit einem OpenRouter-Schlüssel bitte unter „Einrichtung“ ein kostenloses Modell wählen.");
+    if (!String(body.model || "").endsWith(":free")) {
+      return fehlerAntwort(400, "Die Liste der kostenlosen Modelle konnte nicht geladen werden – bitte Seite neu laden.");
     }
 
-    const r = await original(OR_URL, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        authorization: `Bearer ${key}`,
-        "HTTP-Referer": location.origin + location.pathname,
-        "X-Title": "Finanz-Benchmarking Kreis Coesfeld",
-      },
-      body: JSON.stringify(zuOpenRouter(body, body.model)),
-    });
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) return fehlerAntwort(401, "Anmeldung abgelaufen – bitte Seite neu laden.");
+    let r;
+    try {
+      r = await original(KI_URL, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${session.access_token}`, apikey: anonKey },
+        body: JSON.stringify(zuOpenRouter(body, body.model)),
+      });
+    } catch (e) {
+      return fehlerAntwort(503, "KI-Dienst nicht erreichbar (Netzwerk oder Firewall).");
+    }
     const j = await r.json().catch(() => null);
     if (!r.ok || !j || j.error) {
-      const status = r.ok ? 502 : r.status;
-      const meldung = j?.error?.message || `HTTP ${r.status}`;
-      const hinweis = status === 429 ? " Tageslimit der kostenlosen Modelle erreicht oder Modell überlastet – anderes Modell wählen oder morgen wieder." : "";
-      return fehlerAntwort(status === 429 ? 429 : status, `OpenRouter: ${meldung}.${hinweis}`);
+      const meldung = j?.error?.message || j?.message || `HTTP ${r.status}`;
+      const hinweis = r.status === 429 && !/Tageslimit von/.test(meldung)
+        ? " Das Modell ist gerade überlastet – bitte ein anderes kostenloses Modell wählen." : "";
+      return fehlerAntwort(r.ok ? 502 : r.status, `${meldung}${hinweis}`);
     }
     return new Response(JSON.stringify(zuAnthropic(j)), { status: 200, headers: { "content-type": "application/json" } });
   };

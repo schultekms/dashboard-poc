@@ -52,15 +52,20 @@ Die Daten sind danach sofort live. Meldet das Skript „index.html geändert“ 
 zusätzlich committen und pushen. In Supabase bleiben die letzten 5 Stände erhalten
 (Übersicht: `select * from dashboard_staende;`).
 
-## Fragen an die Daten mit kostenlosen Modellen (OpenRouter)
+## Fragen an die Daten (kostenlose Modelle über Supabase Edge Function)
 
-`docs/openrouter.js` leitet die KI-Anfragen des Dashboards an OpenRouter um, wenn im Feld
-„API-Schlüssel“ ein OpenRouter-Schlüssel (`sk-or-…`) steht. Die Liste der kostenlosen Modelle
-(`:free`, mit Werkzeug-Unterstützung, ab 32k Kontext) wird beim Start live von OpenRouter geladen und
-steht in der Modellauswahl vor den Claude-Modellen. Mit einem Anthropic-Schlüssel (`sk-ant-…`) bleibt
-alles wie bisher. Die Anpassung greift beim Laden, übersteht also jeden Neubau des Dashboards.
-Limit: 50 Anfragen pro Tag und OpenRouter-Konto (eine Frage = mehrere Anfragen), nach einmalig 10 $
-Guthaben 1.000 pro Tag.
+Die KI-Anfragen des Dashboards gehen nicht mehr an Anthropic, sondern über die Supabase Edge Function
+`ki` (`supabase/functions/ki/index.ts`) an OpenRouter. Der OpenRouter-Schlüssel liegt nur dort als
+Secret, nie im Browser. Die Function prüft den Login, lässt nur kostenlose Modelle (`…:free`) durch und
+begrenzt die Anfragen pro Person und Tag (Zähler: Tabelle `ki_nutzung`, `supabase/08_ki_nutzung.sql`).
+
+`docs/openrouter.js` lädt beim Start die aktuellen kostenlosen Modelle (mit Werkzeug-Unterstützung,
+EU-Hersteller zuerst, Herkunft = Sitz des Herstellers), blendet das Schlüsselfeld aus und übersetzt
+zwischen dem Anthropic-Format des Dashboards und dem OpenRouter-Format. Übersteht jeden Neubau.
+
+Einrichtung: SQL `08_ki_nutzung.sql` ausführen · Secret `OPENROUTER_API_KEY` setzen (optional
+`KI_LIMIT_PRO_TAG`, Standard 50) · Function `ki` anlegen und „Verify JWT“ ausschalten (die Function
+prüft den Login selbst über `ki_zaehlen()`). Nutzung ansehen: Abfrage am Ende von `08_ki_nutzung.sql`.
 
 ## Nutzer verwalten
 
